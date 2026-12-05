@@ -47,9 +47,18 @@
     openAddUnitBtn: document.getElementById("openAddUnitBtn"),
     openDataModalBtn: document.getElementById("openDataModalBtn"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
+    mobileThemeBtn: document.getElementById("mobileThemeBtn"),
+    metaThemeColor: document.getElementById("metaThemeColor"),
     themeIconSun: document.getElementById("themeIconSun"),
     themeIconMoon: document.getElementById("themeIconMoon"),
     themeLabel: document.getElementById("themeLabel"),
+
+    tabFieldsBtn: document.getElementById("tabFieldsBtn"),
+    tabSearchBtn: document.getElementById("tabSearchBtn"),
+    tabIndexBtn: document.getElementById("tabIndexBtn"),
+    tabPinnedBtn: document.getElementById("tabPinnedBtn"),
+    tabMenuBtn: document.getElementById("tabMenuBtn"),
+    mobilePinnedBadge: document.getElementById("mobilePinnedBadge"),
 
     statProgress: document.getElementById("statProgress"),
     heroProgressFill: document.getElementById("heroProgressFill"),
@@ -260,6 +269,9 @@
     els.themeIconSun.classList.toggle("hidden", !isDark);
     els.themeIconMoon.classList.toggle("hidden", isDark);
     els.themeLabel.textContent = isDark ? "Light" : "Dark";
+    if (els.metaThemeColor) {
+      els.metaThemeColor.setAttribute("content", isDark ? "#08090a" : "#fbfbfd");
+    }
   }
 
   function scoreUnit(unit, repo, query) {
@@ -344,11 +356,22 @@
 
     const pinCount = Object.values(state.pinnedUnits).filter(Boolean).length;
     els.pinnedCountBadge.textContent = pinCount;
+    if (els.mobilePinnedBadge) {
+      els.mobilePinnedBadge.textContent = pinCount;
+      els.mobilePinnedBadge.classList.toggle("hidden", pinCount === 0);
+    }
 
     const isSearchActive = searchQuery.trim().length > 0;
     els.navOverviewBtn.classList.toggle("active", !isSearchActive && viewMode === "hub" && !filterPinnedOnly);
     els.navAllUnitsBtn.classList.toggle("active", !isSearchActive && viewMode === "index" && !filterPinnedOnly);
     els.navPinnedBtn.classList.toggle("active", filterPinnedOnly);
+
+    if (els.tabFieldsBtn) {
+      els.tabFieldsBtn.classList.toggle("active", !isSearchActive && (viewMode === "hub" || viewMode === "repo" || viewMode === "reader") && !filterPinnedOnly);
+      els.tabSearchBtn.classList.toggle("active", isSearchActive);
+      els.tabIndexBtn.classList.toggle("active", !isSearchActive && viewMode === "index" && !filterPinnedOnly);
+      els.tabPinnedBtn.classList.toggle("active", filterPinnedOnly);
+    }
 
     els.sidebarReposList.innerHTML = repos
       .map((repo) => {
@@ -905,6 +928,52 @@
       applyTheme();
       saveState();
     });
+
+    if (els.mobileThemeBtn) {
+      els.mobileThemeBtn.addEventListener("click", () => {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        applyTheme();
+        saveState();
+      });
+    }
+
+    if (els.tabFieldsBtn) {
+      els.tabFieldsBtn.addEventListener("click", () => {
+        goOverview();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      els.tabSearchBtn.addEventListener("click", () => {
+        closeMobileSidebar();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(() => els.globalSearchInput.focus(), 120);
+      });
+      els.tabIndexBtn.addEventListener("click", () => {
+        viewMode = "index";
+        activeRepoId = null;
+        filterPinnedOnly = false;
+        searchQuery = "";
+        els.globalSearchInput.value = "";
+        closeMobileSidebar();
+        renderView();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      els.tabPinnedBtn.addEventListener("click", () => {
+        filterPinnedOnly = !filterPinnedOnly;
+        viewMode = filterPinnedOnly ? "index" : "hub";
+        closeMobileSidebar();
+        renderView();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      els.tabMenuBtn.addEventListener("click", () => {
+        const isOpen = els.sidebar.classList.contains("open");
+        if (isOpen) {
+          closeMobileSidebar();
+        } else {
+          els.sidebar.classList.add("open");
+          els.sidebarScrim.classList.remove("hidden");
+        }
+      });
+    }
 
     els.reposGrid.addEventListener("click", (e) => {
       const card = e.target.closest(".repo-card");

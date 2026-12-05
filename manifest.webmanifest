@@ -1,0 +1,17 @@
+{
+  "name": "ECE Nexus — Engineering Study Repository",
+  "short_name": "ECE Nexus",
+  "description": "Searchable Electrical and Computer Engineering study database with 120 units and textbook LaTeX equations.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbfbfd",
+  "theme_color": "#fbfbfd",
+  "icons": [
+    {
+      "src": "assets/ece-nexus-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
