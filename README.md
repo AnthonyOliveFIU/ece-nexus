@@ -1,6 +1,6 @@
 # ECE Nexus — Electrical & Computer Engineering Study Repository
 
-**Live Website:** https://anthonyolivefiu.github.io/ece-nexus/
+**Live Website:** [https://anthonyolivefiu.github.io/ece-nexus/](https://anthonyolivefiu.github.io/ece-nexus/)
 
 A zero-install, textbook-grade study repository built for Electrical & Computer Engineers (desktop + mobile PWA).
 
