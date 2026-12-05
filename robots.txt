@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://anthonyolivefiu.github.io/ece-nexus/sitemap.xml
