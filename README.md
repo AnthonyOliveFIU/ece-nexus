@@ -1,6 +1,8 @@
 # ECE Nexus — Electrical & Computer Engineering Study Repository
 
-A zero-install, textbook-grade study repository built for Electrical & Computer Engineers.
+**Live Website:** https://anthonyolivefiu.github.io/ece-nexus/
+
+A zero-install, textbook-grade study repository built for Electrical & Computer Engineers (desktop + mobile PWA).
 
 ## Launch on Windows
 Double-click **ECE NEXUS** on your Desktop (or run `launch.bat` / open `index.html` directly). No Python, Node.js, or internet server is required to browse, query, read typeset equations, track progress, or take notes.
