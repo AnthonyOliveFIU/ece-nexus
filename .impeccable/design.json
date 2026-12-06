@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T07:05:00Z",
+  "title": "Design System: ECE Nexus",
+  "extensions": {
+    "colorMeta": {
+      "paper-ground": {
+        "role": "neutral",
+        "displayName": "Warm Paper Ground",
+        "canonical": "#fafaf9",
+        "tonalRamp": ["#18181b", "#3f3f46", "#575760", "#71717a", "#a1a1aa", "#d4d4d8", "#f3f3f1", "#fafaf9"]
+      },
+      "blueprint-cobalt": {
+        "role": "primary",
+        "displayName": "Blueprint Cobalt",
+        "canonical": "#0f52ba",
+        "tonalRamp": ["#072454", "#0b3578", "#0f52ba", "#2563eb", "#3b82f6", "#60a5fa", "#bfdbfe", "#eef4fc"]
+      },
+      "mastery-green": {
+        "role": "semantic",
+        "displayName": "Mastery Green",
+        "canonical": "#0d7a43",
+        "tonalRamp": ["#053d21", "#095c32", "#0d7a43", "#15803d", "#22c55e", "#4ade80", "#bbf7d0", "#eaf6ef"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Page and unit titles." },
+      "title": { "displayName": "Title", "purpose": "Domain and reader section headings." },
+      "body": { "displayName": "Body", "purpose": "Summaries, concepts, and 68ch reading column." },
+      "label": { "displayName": "Mono Label", "purpose": "Unit codes, keyboard shortcuts, and LaTeX copy action." }
+    },
+    "shadows": [
+      { "name": "shadow-sm", "value": "0 1px 2px rgba(24, 24, 27, 0.04)", "purpose": "Active segmented button lift." },
+      { "name": "shadow-lg", "value": "0 20px 48px rgba(24, 24, 27, 0.14)", "purpose": "Modal dialog backdrop separation." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "0.14s ease", "purpose": "Interactive hover and focus state transitions." },
+      { "name": "ease-sheet", "value": "0.22s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Mobile modal sheet entrance." }
+    ],
+    "breakpoints": [
+      { "name": "tablet", "value": "980px" },
+      { "name": "mobile", "value": "820px" },
+      { "name": "sheet", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action button for resuming units and saving forms.",
+      "html": "<button class=\"ds-btn-primary\">Resume Unit &rarr;</button>",
+      "css": ".ds-btn-primary { background: var(--accent-btn, #0f52ba); color: #ffffff; border: 1px solid transparent; border-radius: 8px; padding: 8px 15px; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: background 0.14s ease; } .ds-btn-primary:hover { background: var(--accent-hover, #0b4196); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #0f52ba); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Topbar search field with keyboard shortcut hint.",
+      "html": "<input class=\"ds-input-search\" type=\"search\" placeholder=\"Search formulas, topics, units...\" />",
+      "css": ".ds-input-search { width: 100%; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border, rgba(24,24,27,0.09)); background: var(--bg-card, #ffffff); color: var(--text, #18181b); font-size: 0.87rem; } .ds-input-search:focus { outline: none; border-color: var(--accent, #0f52ba); box-shadow: 0 0 0 3px var(--accent-soft, #eef4fc); }"
+    },
+    {
+      "name": "Engineering Note",
+      "kind": "card",
+      "refersTo": "card-sheet",
+      "description": "Full-border practical insight callout inside the unit reader.",
+      "html": "<aside class=\"ds-eng-note\"><div class=\"ds-eng-head\">Engineering Note</div><p>Always confirm whether a datasheet phasor uses peak or RMS magnitude.</p></aside>",
+      "css": ".ds-eng-note { padding: 16px 20px; border-radius: 12px; background: var(--accent-soft, #eef4fc); border: 1px solid rgba(15, 82, 186, 0.22); } .ds-eng-head { font-size: 0.82rem; font-weight: 650; color: var(--accent, #0f52ba); margin-bottom: 6px; } .ds-eng-note p { margin: 0; font-size: 0.93rem; color: var(--text, #18181b); line-height: 1.6; }"
+    },
+    {
+      "name": "Copy LaTeX Button",
+      "kind": "chip",
+      "refersTo": "button-subtle",
+      "description": "Compact monospace formula copy button on equation cards.",
+      "html": "<button class=\"ds-copy-latex\">Copy LaTeX</button>",
+      "css": ".ds-copy-latex { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border, rgba(24,24,27,0.09)); background: var(--bg-subtle, #f3f3f1); color: var(--text-muted, #575760); font-family: monospace; font-size: 0.74rem; cursor: pointer; } .ds-copy-latex:hover { color: var(--accent, #0f52ba); border-color: var(--accent, #0f52ba); background: var(--accent-soft, #eef4fc); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Desk-Side Engineering Handbook",
+    "overview": "ECE Nexus is designed like a well-typeset technical reference manual kept open next to an oscilloscope or laptop: warm paper surfaces, dark legible ink, generous whitespace, and a single blueprint-cobalt accent reserved strictly for active navigation, unit identifiers, and primary actions.",
+    "keyCharacteristics": [
+      "Warm-paper light ground (#fafaf9) and slate-charcoal dark ground (#0b0c0f) with flat 1px hairline borders.",
+      "Zero decorative gradients, zero one-sided accent stripes, and zero 0% hero dashboard gauges.",
+      "Offline KaTeX formula cards with one-click LaTeX copying and tabular numeric alignment throughout."
+    ],
+    "rules": [
+      { "name": "The Quiet Accent Rule", "body": "Blueprint Cobalt is reserved for interactive controls, unit identifiers, and active focus states—never for decorative borders or multi-card color coding.", "section": "colors" },
+      { "name": "The Prose Measure Rule", "body": "Reading columns in the Unit Reader never exceed 68ch, ensuring equations and technical explanations scan comfortably on wide monitors.", "section": "typography" },
+      { "name": "The Hairline-First Rule", "body": "Group related rows inside a single bordered sheet separated by 1px dividers rather than wrapping every item in its own shadowed card.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep all functional UI text >= 11.5px (0.72rem+) and maintain >= 4.5:1 contrast across both light and dark themes.",
+      "Do use 16px monochrome technical line icons (stroke-width: 1.75) for the 12 fields of study rather than color dots.",
+      "Do use monospace strictly for unit codes (PWR-01), keyboard hints (Ctrl K), and formula utilities.",
+      "Do preserve full 1px borders on callouts and grouped lists."
+    ],
+    "donts": [
+      "Don't reintroduce colored dots on fields of study or a 0% hero progress gauge on the landing page.",
+      "Don't put multi-line descriptions back onto the Hub overview; keep the Hub to a single calm screen.",
+      "Don't use border-left accent stripes on rounded callout boxes.",
+      "Don't place tiny uppercase eyebrows/kickers above primary headings."
+    ]
+  }
+}

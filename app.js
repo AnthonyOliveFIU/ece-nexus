@@ -3,8 +3,70 @@
 
   const STORAGE_KEY = "ece_nexus_state_v2";
 
+  const DOMAIN_GROUPS = [
+    {
+      id: "circuits",
+      title: "Circuits & Silicon",
+      repoIds: ["analog", "digital", "vlsi"]
+    },
+    {
+      id: "signals",
+      title: "Signals & RF",
+      repoIds: ["dsp", "comms", "rf", "emag"]
+    },
+    {
+      id: "systems",
+      title: "Power & Embedded",
+      repoIds: ["power", "embedded", "robotics"]
+    },
+    {
+      id: "hardware",
+      title: "Hardware & Lab",
+      repoIds: ["pcb", "mathlab"]
+    }
+  ];
+
+  const FIELD_ICON_PATHS = {
+    analog: `<path d="M2 12h3l2-6 4 12 4-12 2 6h5"/>`,
+    digital: `<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>`,
+    vlsi: `<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16M4 9h16M4 15h16"/>`,
+    dsp: `<path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4"/>`,
+    comms: `<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M19.1 4.9c3.9 3.9 3.9 10.3 0 14.2M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><circle cx="12" cy="12" r="1.5"/>`,
+    rf: `<path d="M12 20v-8M8.5 8.5a5 5 0 0 1 7 0M5.5 5.5a9 9 0 0 1 13 0"/><circle cx="12" cy="12" r="1.2"/>`,
+    emag: `<path d="M6 5v7a6 6 0 0 0 12 0V5"/><path d="M6 9h3.5M14.5 9H18"/>`,
+    power: `<polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/>`,
+    embedded: `<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>`,
+    robotics: `<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>`,
+    pcb: `<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 6h8M6 8v5l4 4h6"/>`,
+    mathlab: `<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M6 12c1.5-3.5 3-3.5 4.5 0s3 3.5 4.5 0l2-2M8 20h8M12 17v3"/>`
+  };
+
+  const FIELD_SHORT_NAMES = {
+    analog: "Analog & Microelectronics",
+    digital: "Digital Logic & Arch",
+    vlsi: "Semiconductors & VLSI",
+    dsp: "Signals, Systems & DSP",
+    comms: "Comms & Info Theory",
+    rf: "RF & Microwave",
+    emag: "Electromagnetics",
+    power: "Power Systems",
+    embedded: "Embedded & Firmware",
+    robotics: "Robotics & Controls",
+    pcb: "PCB & Signal Integrity",
+    mathlab: "Math, Test & Lab"
+  };
+
+  function getFieldIconSvg(repoId, size) {
+    const px = size || 16;
+    const inner = FIELD_ICON_PATHS[repoId] || `<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>`;
+    return `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  }
+
+  const STARTER_UNIT_IDS = ["pwr-01", "ana-01", "emb-01"];
+
   const defaultState = {
     theme: "light",
+    lastUnitId: null,
     completedUnits: {},
     conceptChecks: {},
     pinnedUnits: {},
@@ -19,6 +81,7 @@
   let activeUnitId = null;
   let filterLevel = "all";
   let filterStatus = "all";
+  let filterRepoId = "all";
   let filterPinnedOnly = false;
   let searchQuery = "";
 
@@ -34,7 +97,6 @@
     navOverviewBtn: document.getElementById("navOverviewBtn"),
     navAllUnitsBtn: document.getElementById("navAllUnitsBtn"),
     navPinnedBtn: document.getElementById("navPinnedBtn"),
-    navTotalRepos: document.getElementById("navTotalRepos"),
     navTotalUnits: document.getElementById("navTotalUnits"),
     pinnedCountBadge: document.getElementById("pinnedCountBadge"),
     sidebarReposList: document.getElementById("sidebarReposList"),
@@ -52,6 +114,8 @@
     themeIconSun: document.getElementById("themeIconSun"),
     themeIconMoon: document.getElementById("themeIconMoon"),
     themeLabel: document.getElementById("themeLabel"),
+    mobileThemeIconSun: document.getElementById("mobileThemeIconSun"),
+    mobileThemeIconMoon: document.getElementById("mobileThemeIconMoon"),
 
     tabFieldsBtn: document.getElementById("tabFieldsBtn"),
     tabSearchBtn: document.getElementById("tabSearchBtn"),
@@ -60,22 +124,24 @@
     tabMenuBtn: document.getElementById("tabMenuBtn"),
     mobilePinnedBadge: document.getElementById("mobilePinnedBadge"),
 
-    statProgress: document.getElementById("statProgress"),
-    heroProgressFill: document.getElementById("heroProgressFill"),
     statUnits: document.getElementById("statUnits"),
     statResources: document.getElementById("statResources"),
+    resumeStrip: document.getElementById("resumeStrip"),
 
     hubSection: document.getElementById("hubSection"),
     reposGrid: document.getElementById("reposGrid"),
     repoDetailSection: document.getElementById("repoDetailSection"),
     repoHero: document.getElementById("repoHero"),
     repoUnitsList: document.getElementById("repoUnitsList"),
+    repoRemainingToggle: document.getElementById("repoRemainingToggle"),
     addUnitInRepoBtn: document.getElementById("addUnitInRepoBtn"),
 
     queryResultsSection: document.getElementById("queryResultsSection"),
     queryResultsTitle: document.getElementById("queryResultsTitle"),
     queryResultsSubtitle: document.getElementById("queryResultsSubtitle"),
     queryResultsGrid: document.getElementById("queryResultsGrid"),
+    indexRepoFilter: document.getElementById("indexRepoFilter"),
+    indexRemainingToggle: document.getElementById("indexRemainingToggle"),
     resetFiltersBtn: document.getElementById("resetFiltersBtn"),
 
     // Dedicated Reader View
@@ -83,6 +149,10 @@
     readerBackBtn: document.getElementById("readerBackBtn"),
     unitPrevBtn: document.getElementById("unitPrevBtn"),
     unitNextBtn: document.getElementById("unitNextBtn"),
+    unitPrevBtnBottom: document.getElementById("unitPrevBtnBottom"),
+    unitNextBtnBottom: document.getElementById("unitNextBtnBottom"),
+    unitPrevLabelBottom: document.getElementById("unitPrevLabelBottom"),
+    unitNextLabelBottom: document.getElementById("unitNextLabelBottom"),
     unitPinBtn: document.getElementById("unitPinBtn"),
     unitCompleteBtn: document.getElementById("unitCompleteBtn"),
     unitMetaBadges: document.getElementById("unitMetaBadges"),
@@ -100,6 +170,8 @@
     unitWebList: document.getElementById("unitWebList"),
     unitNotesTextarea: document.getElementById("unitNotesTextarea"),
     notesSavedStatus: document.getElementById("notesSavedStatus"),
+    readerFieldProgress: document.getElementById("readerFieldProgress"),
+    readerFieldOutline: document.getElementById("readerFieldOutline"),
     unitTagsList: document.getElementById("unitTagsList"),
     quickAddVideoBtn: document.getElementById("quickAddVideoBtn"),
     quickAddWebBtn: document.getElementById("quickAddWebBtn"),
@@ -149,6 +221,7 @@
         ...structuredClone(defaultState),
         ...parsed,
         theme: parsed.theme === "dark" ? "dark" : "light",
+        lastUnitId: typeof parsed.lastUnitId === "string" ? parsed.lastUnitId : null,
         completedUnits: parsed.completedUnits || {},
         conceptChecks: parsed.conceptChecks || {},
         pinnedUnits: parsed.pinnedUnits || {},
@@ -188,8 +261,25 @@
     });
   }
 
-  function findUnitContext(unitId) {
-    const repos = getMergedRepos();
+  function getGroupedDomains(repos) {
+    const assignedIds = new Set();
+    const groups = DOMAIN_GROUPS.map((group) => {
+      const groupRepos = group.repoIds
+        .map((id) => repos.find((r) => r.id === id))
+        .filter(Boolean);
+      groupRepos.forEach((r) => assignedIds.add(r.id));
+      return { ...group, repos: groupRepos };
+    }).filter((g) => g.repos.length > 0);
+
+    const leftover = repos.filter((r) => !assignedIds.has(r.id));
+    if (leftover.length) {
+      groups.push({ id: "other", title: "Additional Fields", repos: leftover });
+    }
+    return groups;
+  }
+
+  function findUnitContext(unitId, reposList) {
+    const repos = reposList || getMergedRepos();
     for (const repo of repos) {
       const idx = repo.units.findIndex((u) => u.id === unitId);
       if (idx !== -1) return { repo, unit: repo.units[idx], index: idx };
@@ -221,7 +311,7 @@
         throwOnError: false
       });
     } catch {
-      // keep plain text gracefully
+      // Keep plain text gracefully
     }
   }
 
@@ -260,17 +350,21 @@
     div.className = "toast";
     div.textContent = msg;
     els.toastContainer.appendChild(div);
-    setTimeout(() => div.remove(), 3000);
+    setTimeout(() => div.remove(), 2600);
   }
 
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.theme);
     const isDark = state.theme === "dark";
+
     els.themeIconSun.classList.toggle("hidden", !isDark);
     els.themeIconMoon.classList.toggle("hidden", isDark);
-    els.themeLabel.textContent = isDark ? "Light" : "Dark";
+    if (els.themeLabel) els.themeLabel.textContent = isDark ? "Light" : "Dark";
+    if (els.mobileThemeIconSun) els.mobileThemeIconSun.classList.toggle("hidden", !isDark);
+    if (els.mobileThemeIconMoon) els.mobileThemeIconMoon.classList.toggle("hidden", isDark);
+
     if (els.metaThemeColor) {
-      els.metaThemeColor.setAttribute("content", isDark ? "#08090a" : "#fbfbfd");
+      els.metaThemeColor.setAttribute("content", isDark ? "#0b0c0f" : "#fafaf9");
     }
   }
 
@@ -294,7 +388,9 @@
       resources: [
         ...(unit.videos || []).map((v) => `${v.title} ${v.creator || ""}`),
         ...(unit.resources || []).map((r) => `${r.title} ${r.source || ""}`)
-      ].join(" ").toLowerCase()
+      ]
+        .join(" ")
+        .toLowerCase()
     };
 
     let totalScore = 0;
@@ -315,7 +411,10 @@
     return totalScore;
   }
 
-  function passesFilters(unit) {
+  function passesFilters(unit, repo) {
+    if (filterRepoId !== "all" && repo && repo.id !== filterRepoId && (viewMode === "index" || searchQuery.trim())) {
+      return false;
+    }
     if (filterLevel !== "all" && unit.level !== filterLevel) return false;
     const isDone = !!state.completedUnits[unit.id];
     if (filterStatus === "done" && !isDone) return false;
@@ -324,13 +423,24 @@
     return true;
   }
 
-  function syncSegmentedButtons() {
+  function syncFilterControls() {
     document.querySelectorAll(".seg-btn[data-level]").forEach((b) => {
       b.classList.toggle("active", b.dataset.level === filterLevel);
     });
-    document.querySelectorAll(".seg-btn[data-status]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.status === filterStatus);
+    const remainingActive = filterStatus === "todo";
+    [els.repoRemainingToggle, els.indexRemainingToggle].forEach((btn) => {
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", remainingActive ? "true" : "false");
     });
+  }
+
+  function populateIndexRepoFilter(repos) {
+    if (!els.indexRepoFilter) return;
+    const current = filterRepoId;
+    els.indexRepoFilter.innerHTML =
+      `<option value="all">All Disciplines</option>` +
+      repos.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.code)} — ${escapeHtml(r.name)}</option>`).join("");
+    els.indexRepoFilter.value = repos.some((r) => r.id === current) ? current : "all";
   }
 
   function renderSidebarAndStats(repos) {
@@ -346,16 +456,14 @@
       }
     }
 
-    const pct = totalUnits ? Math.round((doneUnits / totalUnits) * 100) : 0;
-    els.navTotalRepos.textContent = repos.length;
     els.navTotalUnits.textContent = totalUnits;
-    els.statProgress.textContent = `${pct}%`;
-    els.heroProgressFill.style.width = `${pct}%`;
     els.statUnits.textContent = `${doneUnits} of ${totalUnits} units mastered`;
-    els.statResources.textContent = `${totalResources} verified links`;
+    els.statResources.textContent = `${totalResources} curated references`;
 
     const pinCount = Object.values(state.pinnedUnits).filter(Boolean).length;
     els.pinnedCountBadge.textContent = pinCount;
+    els.pinnedCountBadge.classList.toggle("hidden", pinCount === 0);
+
     if (els.mobilePinnedBadge) {
       els.mobilePinnedBadge.textContent = pinCount;
       els.mobilePinnedBadge.classList.toggle("hidden", pinCount === 0);
@@ -373,41 +481,51 @@
       els.tabPinnedBtn.classList.toggle("active", filterPinnedOnly);
     }
 
-    els.sidebarReposList.innerHTML = repos
-      .map((repo) => {
-        const done = repo.units.filter((u) => state.completedUnits[u.id]).length;
-        const isCurrent = (viewMode === "repo" || viewMode === "reader") && activeRepoId === repo.id && !filterPinnedOnly && !isSearchActive;
-        return `
-          <button class="nav-item ${isCurrent ? "active" : ""}" data-nav-repo="${escapeHtml(repo.id)}">
-            <span class="nav-dot" style="background: ${escapeHtml(repo.color)}"></span>
-            <span>${escapeHtml(repo.name)}</span>
-            <span class="nav-meta">${done}/${repo.units.length}</span>
-          </button>
-        `;
-      })
+    const groups = getGroupedDomains(repos);
+    els.sidebarReposList.innerHTML = groups
+      .map(
+        (group) => `
+        <div class="sidebar-domain-group">
+          <div class="sidebar-domain-label">${escapeHtml(group.title)}</div>
+          ${group.repos
+            .map((repo) => {
+              const done = repo.units.filter((u) => state.completedUnits[u.id]).length;
+              const isCurrent = (viewMode === "repo" || viewMode === "reader") && activeRepoId === repo.id && !filterPinnedOnly && !isSearchActive;
+              return `
+                <button class="nav-item ${isCurrent ? "active" : ""}" type="button" data-nav-repo="${escapeHtml(repo.id)}" title="${escapeHtml(repo.name)}">
+                  ${getFieldIconSvg(repo.id, 16)}
+                  <span class="nav-label">${escapeHtml(FIELD_SHORT_NAMES[repo.id] || repo.name)}</span>
+                  <span class="nav-meta">${done}/${repo.units.length}</span>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      )
       .join("");
   }
 
   function renderBreadcrumbs(repos) {
-    const parts = [`<button class="crumb-btn" data-crumb="hub">ECE Nexus</button>`];
+    const parts = [`<button class="crumb-btn" type="button" data-crumb="hub">Handbook</button>`];
 
     if (searchQuery.trim()) {
-      parts.push(`<span>/</span><span class="crumb-current">Search: "${escapeHtml(searchQuery.trim())}"</span>`);
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Search: "${escapeHtml(searchQuery.trim())}"</span>`);
     } else if (filterPinnedOnly) {
-      parts.push(`<span>/</span><span class="crumb-current">Pinned Units</span>`);
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Pinned Units</span>`);
     } else if (viewMode === "index") {
-      parts.push(`<span>/</span><span class="crumb-current">Curriculum Index</span>`);
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">All Units</span>`);
     } else if (viewMode === "repo" && activeRepoId) {
       const repo = repos.find((r) => r.id === activeRepoId);
-      if (repo) parts.push(`<span>/</span><span class="crumb-current">${escapeHtml(repo.name)}</span>`);
+      if (repo) parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">${escapeHtml(repo.name)}</span>`);
     } else if (viewMode === "reader" && activeUnitId) {
-      const ctx = findUnitContext(activeUnitId);
+      const ctx = findUnitContext(activeUnitId, repos);
       if (ctx) {
-        parts.push(`<span>/</span><button class="crumb-btn" data-crumb-repo="${escapeHtml(ctx.repo.id)}">${escapeHtml(ctx.repo.name)}</button>`);
-        parts.push(`<span>/</span><span class="crumb-current">${escapeHtml(ctx.unit.title)}</span>`);
+        parts.push(`<span aria-hidden="true">/</span><button class="crumb-btn" type="button" data-crumb-repo="${escapeHtml(ctx.repo.id)}">${escapeHtml(ctx.repo.name)}</button>`);
+        parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">${escapeHtml(ctx.unit.code)}</span>`);
       }
     } else {
-      parts.push(`<span>/</span><span class="crumb-current">All Fields</span>`);
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Overview</span>`);
     }
 
     els.breadcrumbs.innerHTML = parts.join("");
@@ -415,9 +533,10 @@
 
   function renderView() {
     const repos = getMergedRepos();
+    populateIndexRepoFilter(repos);
     renderSidebarAndStats(repos);
     renderBreadcrumbs(repos);
-    syncSegmentedButtons();
+    syncFilterControls();
 
     const hasSearch = searchQuery.trim().length > 0;
     els.searchClearBtn.classList.toggle("hidden", !hasSearch);
@@ -431,15 +550,17 @@
     if (hasSearch || filterPinnedOnly || viewMode === "index") {
       els.queryResultsSection.classList.remove("hidden");
       renderQueryResults(repos);
+      updateUrlHash();
       return;
     }
 
     if (viewMode === "reader" && activeUnitId) {
-      const ctx = findUnitContext(activeUnitId);
+      const ctx = findUnitContext(activeUnitId, repos);
       if (ctx) {
         activeRepoId = ctx.repo.id;
         els.unitReaderSection.classList.remove("hidden");
         renderUnitReader(ctx);
+        updateUrlHash();
         return;
       }
       viewMode = "hub";
@@ -450,6 +571,7 @@
       if (repo) {
         els.repoDetailSection.classList.remove("hidden");
         renderRepoDetail(repo);
+        updateUrlHash();
         return;
       }
       viewMode = "hub";
@@ -457,35 +579,135 @@
 
     els.hubSection.classList.remove("hidden");
     renderHub(repos);
+    updateUrlHash();
+  }
+
+  function updateUrlHash() {
+    let targetHash = "";
+    if (viewMode === "reader" && activeUnitId) {
+      targetHash = `#unit=${encodeURIComponent(activeUnitId)}`;
+    } else if (viewMode === "repo" && activeRepoId) {
+      targetHash = `#field=${encodeURIComponent(activeRepoId)}`;
+    } else if (filterPinnedOnly) {
+      targetHash = "#pinned";
+    } else if (viewMode === "index") {
+      targetHash = "#index";
+    }
+    if (window.location.hash !== targetHash) {
+      try {
+        history.replaceState(null, "", targetHash || window.location.pathname + window.location.search);
+      } catch {
+        // file:// fallback
+      }
+    }
+  }
+
+  function applyHashRoute() {
+    const hash = window.location.hash || "";
+    if (hash.startsWith("#unit=")) {
+      const uid = decodeURIComponent(hash.slice(6));
+      const ctx = findUnitContext(uid);
+      if (ctx) {
+        activeUnitId = uid;
+        activeRepoId = ctx.repo.id;
+        viewMode = "reader";
+        filterPinnedOnly = false;
+      }
+    } else if (hash.startsWith("#field=")) {
+      const rid = decodeURIComponent(hash.slice(7));
+      if (getMergedRepos().some((r) => r.id === rid)) {
+        activeRepoId = rid;
+        activeUnitId = null;
+        viewMode = "repo";
+        filterPinnedOnly = false;
+      }
+    } else if (hash === "#pinned") {
+      filterPinnedOnly = true;
+      viewMode = "index";
+    } else if (hash === "#index") {
+      filterPinnedOnly = false;
+      viewMode = "index";
+    }
+  }
+
+  function renderResumeStrip(repos) {
+    const lastCtx = state.lastUnitId ? findUnitContext(state.lastUnitId, repos) : null;
+    if (lastCtx) {
+      els.resumeStrip.innerHTML = `
+        <div class="resume-card">
+          <div class="resume-info">
+            <span class="resume-label">Continue studying</span>
+            <span class="resume-code">${escapeHtml(lastCtx.unit.code)}</span>
+            <span class="resume-title">${escapeHtml(lastCtx.unit.title)}</span>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" data-open-unit="${escapeHtml(lastCtx.unit.id)}">
+            Resume Unit &rarr;
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const starters = STARTER_UNIT_IDS
+      .map((id) => findUnitContext(id, repos))
+      .filter(Boolean);
+
+    if (!starters.length) {
+      els.resumeStrip.innerHTML = "";
+      return;
+    }
+
+    els.resumeStrip.innerHTML = `
+      <div class="starter-row" aria-label="Recommended starting points">
+        ${starters
+          .map(
+            (ctx) => `
+          <button class="starter-link" type="button" data-open-unit="${escapeHtml(ctx.unit.id)}">
+            <div class="starter-link-top">
+              <span class="starter-link-code">${escapeHtml(ctx.unit.code)}</span>
+              <span>${escapeHtml(ctx.repo.name)}</span>
+            </div>
+            <span class="starter-link-title">${escapeHtml(ctx.unit.title)}</span>
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+    `;
   }
 
   function renderHub(repos) {
-    els.reposGrid.innerHTML = repos
-      .map((repo) => {
-        const total = repo.units.length;
-        const done = repo.units.filter((u) => state.completedUnits[u.id]).length;
-        const pct = total ? Math.round((done / total) * 100) : 0;
+    renderResumeStrip(repos);
+    const groups = getGroupedDomains(repos);
 
-        return `
-          <article class="repo-card" data-repo-id="${escapeHtml(repo.id)}" style="--repo-color: ${escapeHtml(repo.color)}" tabindex="0">
-            <div class="repo-card-head">
-              <span class="repo-badge-dot">${escapeHtml(repo.code)}</span>
-              <span class="repo-unit-count">${total} Units</span>
-            </div>
-            <h3>${escapeHtml(repo.name)}</h3>
-            <p>${escapeHtml(repo.description)}</p>
-            <div class="repo-card-foot">
-              <div class="repo-progress-label">
-                <span>${done} of ${total} mastered</span>
-                <span>${pct}%</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill" style="width: ${pct}%; background: ${escapeHtml(repo.color)}"></div>
-              </div>
-            </div>
-          </article>
-        `;
-      })
+    els.reposGrid.innerHTML = groups
+      .map(
+        (group) => `
+        <section class="domain-quadrant" aria-labelledby="hub-domain-${escapeHtml(group.id)}">
+          <div class="domain-quadrant-head">
+            <h2 id="hub-domain-${escapeHtml(group.id)}">${escapeHtml(group.title)}</h2>
+          </div>
+          <div class="domain-quadrant-list">
+            ${group.repos
+              .map((repo) => {
+                const total = repo.units.length;
+                const done = repo.units.filter((u) => state.completedUnits[u.id]).length;
+                return `
+                  <button class="compact-field-row" type="button" data-repo-id="${escapeHtml(repo.id)}">
+                    ${getFieldIconSvg(repo.id, 16)}
+                    <span class="compact-field-name">${escapeHtml(repo.name)}</span>
+                    <span class="compact-field-meta ${done > 0 ? "has-progress" : ""}">
+                      <span>${done}/${total}</span>
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                    </span>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </section>
+      `
+      )
       .join("");
   }
 
@@ -496,24 +718,24 @@
 
     els.repoHero.innerHTML = `
       <div class="repo-banner-top">
-        <div>
-          <span class="repo-badge-dot" style="--repo-color: ${escapeHtml(repo.color)}">${escapeHtml(repo.code)} Field Repository</span>
+        <div class="repo-banner-title-wrap">
+          <span class="repo-banner-icon">${getFieldIconSvg(repo.id, 22)}</span>
           <h1>${escapeHtml(repo.name)}</h1>
         </div>
-        <div style="min-width: 170px; text-align: right;">
-          <div class="caption-label">Mastery Progress</div>
-          <div style="font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums;">${done} / ${total} (${pct}%)</div>
+        <div class="repo-banner-meta">
+          <span class="repo-code-pill">${escapeHtml(repo.code)}</span>
+          <span>${done} of ${total} mastered (${pct}%)</span>
         </div>
       </div>
       <p>${escapeHtml(repo.description)}</p>
-      <div class="progress-track">
-        <div class="progress-fill" style="width: ${pct}%; background: ${escapeHtml(repo.color)}"></div>
+      <div class="hairline-progress" aria-hidden="true">
+        <div class="hairline-progress-fill" style="width: ${pct}%"></div>
       </div>
     `;
 
-    const filtered = repo.units.filter(passesFilters);
+    const filtered = repo.units.filter((u) => passesFilters(u, repo));
     if (!filtered.length) {
-      els.repoUnitsList.innerHTML = `<div class="empty-state">No units match the selected filters in this field.</div>`;
+      els.repoUnitsList.innerHTML = `<div class="empty-state">No units match the current filter in this discipline.</div>`;
       return;
     }
 
@@ -527,7 +749,7 @@
     const matches = [];
     for (const repo of repos) {
       for (const unit of repo.units) {
-        if (!passesFilters(unit)) continue;
+        if (!passesFilters(unit, repo)) continue;
         const score = scoreUnit(unit, repo, searchQuery);
         if (score > 0) matches.push({ unit, repo, score });
       }
@@ -539,13 +761,13 @@
 
     if (searchQuery.trim()) {
       els.queryResultsTitle.textContent = `${matches.length} Result${matches.length === 1 ? "" : "s"} for "${searchQuery.trim()}"`;
-      els.queryResultsSubtitle.textContent = "Ranked across unit titles, formulas, core concepts, and curated courses.";
+      els.queryResultsSubtitle.textContent = "Ranked across unit titles, formulas, core concepts, and references.";
     } else if (filterPinnedOnly) {
       els.queryResultsTitle.textContent = `Pinned Study Units (${matches.length})`;
-      els.queryResultsSubtitle.textContent = "Units you pinned for quick exam or project review.";
+      els.queryResultsSubtitle.textContent = "Units pinned for quick exam or lab-bench review.";
     } else {
-      els.queryResultsTitle.textContent = `Complete ECE Curriculum Index (${matches.length} Units)`;
-      els.queryResultsSubtitle.textContent = "All foundational, intermediate, and advanced units across every field.";
+      els.queryResultsTitle.textContent = `Curriculum Index (${matches.length} Units)`;
+      els.queryResultsSubtitle.textContent = "All foundational, intermediate, and advanced units across every discipline.";
     }
 
     if (!matches.length) {
@@ -576,14 +798,15 @@
     const titleHtml = searchQuery.trim()
       ? highlightMatch(unit.title, searchQuery)
       : escapeHtml(unit.title);
+    const numLabel = stepNum ? String(stepNum).padStart(2, "0") : escapeHtml(repo.code);
 
     return `
-      <div class="unit-row ${isDone ? "is-complete" : ""}" data-unit-id="${escapeHtml(unit.id)}" tabindex="0">
+      <div class="unit-row ${isDone ? "is-complete" : ""}" data-unit-id="${escapeHtml(unit.id)}" tabindex="0" role="button">
         <div class="unit-row-left">
-          <div class="unit-num">${stepNum ? stepNum : escapeHtml(repo.code)}</div>
+          <div class="unit-num">${numLabel}</div>
           <div class="unit-row-body">
             <div class="unit-row-meta">
-              <span class="repo-badge-dot" style="--repo-color: ${escapeHtml(repo.color)}">${escapeHtml(repo.name)}</span>
+              ${stepNum ? `<span class="unit-field-label">${escapeHtml(unit.code)}</span>` : `<span class="unit-field-label">${escapeHtml(repo.name)}</span>`}
               <span class="level-pill ${levelClass}">${escapeHtml(unit.level)}</span>
               ${isPinned ? `<span class="level-pill">Pinned</span>` : ""}
             </div>
@@ -592,8 +815,8 @@
           </div>
         </div>
         <div class="unit-row-right">
-          <span class="unit-resource-meta">${totalLinks} resources</span>
-          <button class="check-circle ${isDone ? "checked" : ""}" data-toggle-complete="${escapeHtml(unit.id)}" title="Mark unit mastered" aria-label="Toggle mastery">
+          <span class="unit-resource-meta">${totalLinks} refs</span>
+          <button class="check-circle ${isDone ? "checked" : ""}" type="button" data-toggle-complete="${escapeHtml(unit.id)}" title="Mark unit mastered" aria-label="Toggle mastery for ${escapeHtml(unit.title)}">
             &#10003;
           </button>
         </div>
@@ -607,9 +830,17 @@
     const isPinned = !!state.pinnedUnits[unit.id];
     const levelClass = `level-${(unit.level || "Foundation").toLowerCase()}`;
 
+    const prevUnit = index > 0 ? repo.units[index - 1] : null;
+    const nextUnit = index < repo.units.length - 1 ? repo.units[index + 1] : null;
+
     els.readerBackBtn.innerHTML = `&larr; ${escapeHtml(repo.name)}`;
-    els.unitPrevBtn.disabled = index === 0;
-    els.unitNextBtn.disabled = index >= repo.units.length - 1;
+    els.unitPrevBtn.disabled = !prevUnit;
+    els.unitNextBtn.disabled = !nextUnit;
+
+    els.unitPrevBtnBottom.disabled = !prevUnit;
+    els.unitNextBtnBottom.disabled = !nextUnit;
+    els.unitPrevLabelBottom.textContent = prevUnit ? `${prevUnit.code} · ${prevUnit.title}` : "Start of discipline";
+    els.unitNextLabelBottom.textContent = nextUnit ? `${nextUnit.code} · ${nextUnit.title}` : "End of discipline";
 
     els.unitPinBtn.textContent = isPinned ? "Pinned" : "Pin Unit";
     els.unitPinBtn.classList.toggle("active", isPinned);
@@ -617,12 +848,12 @@
     els.unitCompleteBtn.textContent = isDone ? "Mastered ✓" : "Mark Mastered";
     els.unitCompleteBtn.classList.toggle("completed", isDone);
 
-    els.unitMetaBadges.innerHTML = `
-      <span class="repo-badge-dot" style="--repo-color: ${escapeHtml(repo.color)}">${escapeHtml(repo.name)}</span>
-      <span class="level-pill">${escapeHtml(unit.code)}</span>
-      <span class="level-pill ${levelClass}">${escapeHtml(unit.level)}</span>
-    `;
     els.unitReaderTitle.textContent = unit.title;
+    els.unitMetaBadges.innerHTML = `
+      <span class="repo-code-pill">${escapeHtml(unit.code)}</span>
+      <span class="level-pill ${levelClass}">${escapeHtml(unit.level)}</span>
+      <span class="unit-field-label">${escapeHtml(repo.name)}</span>
+    `;
     els.unitSummaryText.textContent = unit.summary;
     renderInlineMath(els.unitSummaryText);
 
@@ -638,6 +869,7 @@
     renderUnitConcepts(unit);
     renderUnitVideos(unit);
     renderUnitWebResources(unit, repo);
+    renderReaderFieldOutline(ctx);
 
     els.videoEmbedWrap.classList.add("hidden");
     els.videoEmbedFrame.src = "";
@@ -646,7 +878,27 @@
     els.notesSavedStatus.textContent = "Saved";
 
     els.unitTagsList.innerHTML = (unit.tags || [])
-      .map((t) => `<button class="pill-link" data-tag-query="${escapeHtml(t)}">${escapeHtml(t)}</button>`)
+      .map((t) => `<button class="pill-link" type="button" data-tag-query="${escapeHtml(t)}">${escapeHtml(t)}</button>`)
+      .join("");
+  }
+
+  function renderReaderFieldOutline(ctx) {
+    const { repo, unit } = ctx;
+    const doneCount = repo.units.filter((u) => state.completedUnits[u.id]).length;
+    els.readerFieldProgress.textContent = `${doneCount}/${repo.units.length}`;
+
+    els.readerFieldOutline.innerHTML = repo.units
+      .map((u, idx) => {
+        const isCurrent = u.id === unit.id;
+        const isDone = !!state.completedUnits[u.id];
+        return `
+          <button class="outline-item ${isCurrent ? "active" : ""}" type="button" data-outline-unit="${escapeHtml(u.id)}">
+            <span class="outline-num">${String(idx + 1).padStart(2, "0")}</span>
+            <span class="outline-name">${escapeHtml(u.title)}</span>
+            ${isDone ? `<span class="outline-done" aria-label="Mastered">&#10003;</span>` : ""}
+          </button>
+        `;
+      })
       .join("");
   }
 
@@ -663,12 +915,35 @@
       const card = document.createElement("div");
       card.className = "equation-card";
 
-      if (f.title) {
-        const titleEl = document.createElement("div");
-        titleEl.className = "equation-title";
-        titleEl.textContent = f.title;
-        card.appendChild(titleEl);
+      const head = document.createElement("div");
+      head.className = "equation-head";
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "equation-title";
+      titleEl.textContent = f.title || "Reference Formula";
+      head.appendChild(titleEl);
+
+      if (f.latex) {
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-latex-btn";
+        copyBtn.textContent = "Copy LaTeX";
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(f.latex);
+            copyBtn.textContent = "Copied";
+            showToast("LaTeX copied to clipboard.");
+            setTimeout(() => {
+              copyBtn.textContent = "Copy LaTeX";
+            }, 1500);
+          } catch {
+            showToast("Clipboard unavailable in this browser context.");
+          }
+        });
+        head.appendChild(copyBtn);
       }
+
+      card.appendChild(head);
 
       const mathEl = document.createElement("div");
       mathEl.className = "equation-math";
@@ -732,11 +1007,11 @@
               <span class="media-title">${escapeHtml(v.title)}</span>
               <div class="media-sub">
                 <span>${escapeHtml(v.creator || "YouTube Lecture")}</span>
-                ${v.channelUrl ? `<span>&middot;</span><a href="${escapeHtml(v.channelUrl)}" target="_blank" rel="noopener noreferrer">View Creator Channel</a>` : ""}
+                ${v.channelUrl ? `<span aria-hidden="true">&middot;</span><a href="${escapeHtml(v.channelUrl)}" target="_blank" rel="noopener noreferrer">Channel</a>` : ""}
               </div>
             </div>
             <div class="media-actions">
-              ${ytId ? `<button class="btn btn-xs btn-subtle" data-embed-yt="${escapeHtml(ytId)}">Watch Inline</button>` : ""}
+              ${ytId ? `<button class="btn btn-xs btn-subtle" type="button" data-embed-yt="${escapeHtml(ytId)}">Watch Inline</button>` : ""}
               <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-primary">
                 ${ytId ? "Open Video" : "Watch on YouTube"}
               </a>
@@ -759,7 +1034,7 @@
         <div class="media-row">
           <div class="media-info">
             <span class="media-title">${escapeHtml(r.title)}</span>
-            <span class="media-sub">${escapeHtml(r.source || "Free Online Reference")}</span>
+            <span class="media-sub">${escapeHtml(r.source || "Online Reference")}</span>
           </div>
           <div class="media-actions">
             <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-subtle">Open Guide</a>
@@ -773,7 +1048,7 @@
       <div class="media-row">
         <div class="media-info">
           <span class="media-title">University Lecture Notes &amp; PDF Search</span>
-          <span class="media-sub">Google search tailored for "${escapeHtml(unit.title)}" notes and problem sets</span>
+          <span class="media-sub">Search tailored for "${escapeHtml(unit.title)}" notes and problem sets</span>
         </div>
         <div class="media-actions">
           <a href="${escapeHtml(googleDeepSearchUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-subtle">Search Google</a>
@@ -787,11 +1062,16 @@
   function openUnit(unitId) {
     activeUnitId = unitId;
     const ctx = findUnitContext(unitId);
-    if (ctx) activeRepoId = ctx.repo.id;
+    if (ctx) {
+      activeRepoId = ctx.repo.id;
+      state.lastUnitId = unitId;
+      saveState();
+    }
     filterPinnedOnly = false;
     searchQuery = "";
     els.globalSearchInput.value = "";
     viewMode = "reader";
+    closeMobileSidebar();
     renderView();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -807,6 +1087,12 @@
   function closeMobileSidebar() {
     els.sidebar.classList.remove("open");
     els.sidebarScrim.classList.add("hidden");
+  }
+
+  function closeAllModals() {
+    els.addLinkModalBackdrop.classList.add("hidden");
+    els.addModalBackdrop.classList.add("hidden");
+    els.dataModalBackdrop.classList.add("hidden");
   }
 
   function bindEvents() {
@@ -826,12 +1112,10 @@
       els.globalSearchInput.value = "";
       closeMobileSidebar();
       renderView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    els.brandHomeBtn.addEventListener("click", goOverview);
-    els.navOverviewBtn.addEventListener("click", goOverview);
-
-    els.navAllUnitsBtn.addEventListener("click", () => {
+    function goIndex() {
       viewMode = "index";
       activeRepoId = null;
       filterPinnedOnly = false;
@@ -839,18 +1123,27 @@
       els.globalSearchInput.value = "";
       closeMobileSidebar();
       renderView();
-    });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
 
-    els.navPinnedBtn.addEventListener("click", () => {
+    function togglePinned() {
       filterPinnedOnly = !filterPinnedOnly;
-      if (filterPinnedOnly) {
-        viewMode = "index";
-      } else {
-        viewMode = "hub";
-      }
+      viewMode = filterPinnedOnly ? "index" : "hub";
       closeMobileSidebar();
       renderView();
-    });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      applyTheme();
+      saveState();
+    }
+
+    els.brandHomeBtn.addEventListener("click", goOverview);
+    els.navOverviewBtn.addEventListener("click", goOverview);
+    els.navAllUnitsBtn.addEventListener("click", goIndex);
+    els.navPinnedBtn.addEventListener("click", togglePinned);
 
     els.sidebarReposList.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-nav-repo]");
@@ -896,18 +1189,26 @@
       els.globalSearchInput.value = "";
       filterLevel = "all";
       filterStatus = "all";
+      filterRepoId = "all";
       filterPinnedOnly = false;
       viewMode = "hub";
       renderView();
     });
 
-    document.querySelectorAll(".pill-link[data-query]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        searchQuery = btn.dataset.query;
-        els.globalSearchInput.value = searchQuery;
+    if (els.indexRepoFilter) {
+      els.indexRepoFilter.addEventListener("change", (e) => {
+        filterRepoId = e.target.value;
         renderView();
       });
-    });
+    }
+
+    function toggleRemainingFilter() {
+      filterStatus = filterStatus === "todo" ? "all" : "todo";
+      renderView();
+    }
+
+    if (els.repoRemainingToggle) els.repoRemainingToggle.addEventListener("click", toggleRemainingFilter);
+    if (els.indexRemainingToggle) els.indexRemainingToggle.addEventListener("click", toggleRemainingFilter);
 
     document.addEventListener("click", (e) => {
       const levelBtn = e.target.closest(".seg-btn[data-level]");
@@ -916,54 +1217,24 @@
         renderView();
         return;
       }
-      const statusBtn = e.target.closest(".seg-btn[data-status]");
-      if (statusBtn) {
-        filterStatus = statusBtn.dataset.status;
-        renderView();
+      const openBtn = e.target.closest("[data-open-unit]");
+      if (openBtn) {
+        openUnit(openBtn.dataset.openUnit);
       }
     });
 
-    els.themeToggleBtn.addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      applyTheme();
-      saveState();
-    });
-
-    if (els.mobileThemeBtn) {
-      els.mobileThemeBtn.addEventListener("click", () => {
-        state.theme = state.theme === "dark" ? "light" : "dark";
-        applyTheme();
-        saveState();
-      });
-    }
+    els.themeToggleBtn.addEventListener("click", toggleTheme);
+    if (els.mobileThemeBtn) els.mobileThemeBtn.addEventListener("click", toggleTheme);
 
     if (els.tabFieldsBtn) {
-      els.tabFieldsBtn.addEventListener("click", () => {
-        goOverview();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
+      els.tabFieldsBtn.addEventListener("click", goOverview);
       els.tabSearchBtn.addEventListener("click", () => {
         closeMobileSidebar();
         window.scrollTo({ top: 0, behavior: "smooth" });
         setTimeout(() => els.globalSearchInput.focus(), 120);
       });
-      els.tabIndexBtn.addEventListener("click", () => {
-        viewMode = "index";
-        activeRepoId = null;
-        filterPinnedOnly = false;
-        searchQuery = "";
-        els.globalSearchInput.value = "";
-        closeMobileSidebar();
-        renderView();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-      els.tabPinnedBtn.addEventListener("click", () => {
-        filterPinnedOnly = !filterPinnedOnly;
-        viewMode = filterPinnedOnly ? "index" : "hub";
-        closeMobileSidebar();
-        renderView();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
+      els.tabIndexBtn.addEventListener("click", goIndex);
+      els.tabPinnedBtn.addEventListener("click", togglePinned);
       els.tabMenuBtn.addEventListener("click", () => {
         const isOpen = els.sidebar.classList.contains("open");
         if (isOpen) {
@@ -976,9 +1247,9 @@
     }
 
     els.reposGrid.addEventListener("click", (e) => {
-      const card = e.target.closest(".repo-card");
-      if (!card) return;
-      activeRepoId = card.dataset.repoId;
+      const row = e.target.closest("[data-repo-id]");
+      if (!row) return;
+      activeRepoId = row.dataset.repoId;
       viewMode = "repo";
       renderView();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -998,23 +1269,41 @@
       if (row) openUnit(row.dataset.unitId);
     }
 
+    function handleUnitListKeydown(e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest(".unit-row");
+      if (!row || e.target.closest("button")) return;
+      e.preventDefault();
+      openUnit(row.dataset.unitId);
+    }
+
     els.repoUnitsList.addEventListener("click", handleUnitListClick);
     els.queryResultsGrid.addEventListener("click", handleUnitListClick);
+    els.repoUnitsList.addEventListener("keydown", handleUnitListKeydown);
+    els.queryResultsGrid.addEventListener("keydown", handleUnitListKeydown);
 
     // Reader Navigation & Actions
     els.readerBackBtn.addEventListener("click", () => {
       viewMode = activeRepoId ? "repo" : "hub";
       renderView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    els.unitPrevBtn.addEventListener("click", () => {
+    function stepUnit(delta) {
       const ctx = findUnitContext(activeUnitId);
-      if (ctx && ctx.index > 0) openUnit(ctx.repo.units[ctx.index - 1].id);
-    });
+      if (!ctx) return;
+      const target = ctx.repo.units[ctx.index + delta];
+      if (target) openUnit(target.id);
+    }
 
-    els.unitNextBtn.addEventListener("click", () => {
-      const ctx = findUnitContext(activeUnitId);
-      if (ctx && ctx.index < ctx.repo.units.length - 1) openUnit(ctx.repo.units[ctx.index + 1].id);
+    els.unitPrevBtn.addEventListener("click", () => stepUnit(-1));
+    els.unitNextBtn.addEventListener("click", () => stepUnit(1));
+    els.unitPrevBtnBottom.addEventListener("click", () => stepUnit(-1));
+    els.unitNextBtnBottom.addEventListener("click", () => stepUnit(1));
+
+    els.readerFieldOutline.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-outline-unit]");
+      if (btn) openUnit(btn.dataset.outlineUnit);
     });
 
     els.unitPinBtn.addEventListener("click", () => {
@@ -1059,6 +1348,7 @@
       searchQuery = tagBtn.dataset.tagQuery;
       els.globalSearchInput.value = searchQuery;
       renderView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
     let notesTimer = null;
@@ -1076,6 +1366,7 @@
     // Add Unit Modal
     function openAddUnitModal() {
       populateRepoSelect();
+      closeMobileSidebar();
       els.addModalBackdrop.classList.remove("hidden");
     }
 
@@ -1083,6 +1374,9 @@
     els.addUnitInRepoBtn.addEventListener("click", openAddUnitModal);
     els.closeAddModalBtn.addEventListener("click", () => els.addModalBackdrop.classList.add("hidden"));
     els.cancelAddModalBtn.addEventListener("click", () => els.addModalBackdrop.classList.add("hidden"));
+    els.addModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.addModalBackdrop) els.addModalBackdrop.classList.add("hidden");
+    });
 
     els.addUnitForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1146,6 +1440,9 @@
     els.quickAddWebBtn.addEventListener("click", () => openAddLinkModal("web"));
     els.closeAddLinkModalBtn.addEventListener("click", () => els.addLinkModalBackdrop.classList.add("hidden"));
     els.cancelAddLinkModalBtn.addEventListener("click", () => els.addLinkModalBackdrop.classList.add("hidden"));
+    els.addLinkModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.addLinkModalBackdrop) els.addLinkModalBackdrop.classList.add("hidden");
+    });
 
     els.addLinkForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1173,7 +1470,10 @@
     });
 
     // Backup / JSON Modal
-    els.openDataModalBtn.addEventListener("click", () => els.dataModalBackdrop.classList.remove("hidden"));
+    els.openDataModalBtn.addEventListener("click", () => {
+      closeMobileSidebar();
+      els.dataModalBackdrop.classList.remove("hidden");
+    });
     els.closeDataModalBtn.addEventListener("click", () => els.dataModalBackdrop.classList.add("hidden"));
     els.dataModalBackdrop.addEventListener("click", (e) => {
       if (e.target === els.dataModalBackdrop) els.dataModalBackdrop.classList.add("hidden");
@@ -1236,14 +1536,18 @@
         e.preventDefault();
         els.globalSearchInput.focus();
       } else if (e.key === "Escape") {
-        els.addLinkModalBackdrop.classList.add("hidden");
-        els.addModalBackdrop.classList.add("hidden");
-        els.dataModalBackdrop.classList.add("hidden");
+        closeAllModals();
+        closeMobileSidebar();
       }
     });
   }
 
   applyTheme();
+  applyHashRoute();
   bindEvents();
+  window.addEventListener("hashchange", () => {
+    applyHashRoute();
+    renderView();
+  });
   renderView();
 })();
