@@ -68,6 +68,9 @@
     theme: "light",
     lastUnitId: null,
     completedUnits: {},
+    completedLabs: {},
+    solvedQuizzes: {},
+    completedCapstones: {},
     conceptChecks: {},
     pinnedUnits: {},
     notes: {},
@@ -76,13 +79,15 @@
   };
 
   let state = loadState();
-  let viewMode = "hub"; // "hub" | "repo" | "index" | "reader"
+  let viewMode = "hub"; // "hub" | "repo" | "index" | "reader" | "progress" | "labs"
   let activeRepoId = null;
   let activeUnitId = null;
   let filterLevel = "all";
   let filterStatus = "all";
   let filterRepoId = "all";
   let filterPinnedOnly = false;
+  let progressLogTab = "all";
+  let quizDraftChoice = {};
   let searchQuery = "";
 
   const baseRepos = Array.isArray(window.ECE_REPOSITORIES) ? window.ECE_REPOSITORIES : [];
@@ -97,9 +102,13 @@
     navOverviewBtn: document.getElementById("navOverviewBtn"),
     navAllUnitsBtn: document.getElementById("navAllUnitsBtn"),
     navPinnedBtn: document.getElementById("navPinnedBtn"),
+    navProgressBtn: document.getElementById("navProgressBtn"),
+    navProgressMeta: document.getElementById("navProgressMeta"),
+    navLabsBtn: document.getElementById("navLabsBtn"),
     navTotalUnits: document.getElementById("navTotalUnits"),
     pinnedCountBadge: document.getElementById("pinnedCountBadge"),
     sidebarReposList: document.getElementById("sidebarReposList"),
+    deviceSaveText: document.getElementById("deviceSaveText"),
 
     breadcrumbs: document.getElementById("breadcrumbs"),
     globalSearchInput: document.getElementById("globalSearchInput"),
@@ -133,8 +142,20 @@
     repoDetailSection: document.getElementById("repoDetailSection"),
     repoHero: document.getElementById("repoHero"),
     repoUnitsList: document.getElementById("repoUnitsList"),
+    repoCapstoneSection: document.getElementById("repoCapstoneSection"),
+    repoCapstoneCard: document.getElementById("repoCapstoneCard"),
     repoRemainingToggle: document.getElementById("repoRemainingToggle"),
     addUnitInRepoBtn: document.getElementById("addUnitInRepoBtn"),
+
+    progressSection: document.getElementById("progressSection"),
+    openSyncFromProgressBtn: document.getElementById("openSyncFromProgressBtn"),
+    progressSummaryStrip: document.getElementById("progressSummaryStrip"),
+    progressDisciplineList: document.getElementById("progressDisciplineList"),
+    progressLogList: document.getElementById("progressLogList"),
+
+    labsSection: document.getElementById("labsSection"),
+    capstonesDirectoryGrid: document.getElementById("capstonesDirectoryGrid"),
+    freeToolsGrid: document.getElementById("freeToolsGrid"),
 
     queryResultsSection: document.getElementById("queryResultsSection"),
     queryResultsTitle: document.getElementById("queryResultsTitle"),
@@ -163,6 +184,12 @@
     unitFormulasList: document.getElementById("unitFormulasList"),
     conceptProgressLabel: document.getElementById("conceptProgressLabel"),
     unitConceptsList: document.getElementById("unitConceptsList"),
+    unitLabBlock: document.getElementById("unitLabBlock"),
+    unitLabCompleteBtn: document.getElementById("unitLabCompleteBtn"),
+    unitLabCard: document.getElementById("unitLabCard"),
+    unitQuizBlock: document.getElementById("unitQuizBlock"),
+    unitQuizStatusLabel: document.getElementById("unitQuizStatusLabel"),
+    unitQuizCard: document.getElementById("unitQuizCard"),
     unitVideosList: document.getElementById("unitVideosList"),
     videoEmbedWrap: document.getElementById("videoEmbedWrap"),
     videoEmbedFrame: document.getElementById("videoEmbedFrame"),
@@ -205,6 +232,11 @@
 
     dataModalBackdrop: document.getElementById("dataModalBackdrop"),
     closeDataModalBtn: document.getElementById("closeDataModalBtn"),
+    copySyncLinkBtn: document.getElementById("copySyncLinkBtn"),
+    shareSyncLinkBtn: document.getElementById("shareSyncLinkBtn"),
+    copyRecoveryCodeBtn: document.getElementById("copyRecoveryCodeBtn"),
+    restoreCodeInput: document.getElementById("restoreCodeInput"),
+    restoreCodeBtn: document.getElementById("restoreCodeBtn"),
     exportJsonBtn: document.getElementById("exportJsonBtn"),
     importJsonInput: document.getElementById("importJsonInput"),
     resetStateBtn: document.getElementById("resetStateBtn"),
@@ -212,34 +244,183 @@
     toastContainer: document.getElementById("toastContainer")
   };
 
+  function normalizeState(parsed) {
+    if (!parsed || typeof parsed !== "object") return structuredClone(defaultState);
+    return {
+      ...structuredClone(defaultState),
+      ...parsed,
+      theme: parsed.theme === "dark" ? "dark" : "light",
+      lastUnitId: typeof parsed.lastUnitId === "string" ? parsed.lastUnitId : null,
+      completedUnits: parsed.completedUnits || {},
+      completedLabs: parsed.completedLabs || {},
+      solvedQuizzes: parsed.solvedQuizzes || {},
+      completedCapstones: parsed.completedCapstones || {},
+      conceptChecks: parsed.conceptChecks || {},
+      pinnedUnits: parsed.pinnedUnits || {},
+      notes: parsed.notes || {},
+      customUnits: Array.isArray(parsed.customUnits) ? parsed.customUnits : [],
+      customLinks: parsed.customLinks || {}
+    };
+  }
+
+  function hasAnyProgress(st) {
+    return (
+      Object.values(st.completedUnits || {}).some(Boolean) ||
+      Object.values(st.completedLabs || {}).some(Boolean) ||
+      Object.values(st.solvedQuizzes || {}).some(Boolean) ||
+      Object.values(st.completedCapstones || {}).some(Boolean) ||
+      Object.values(st.pinnedUnits || {}).some(Boolean) ||
+      Object.keys(st.conceptChecks || {}).length > 0 ||
+      Object.keys(st.notes || {}).some((k) => String(st.notes[k] || "").trim().length > 0) ||
+      (st.customUnits || []).length > 0 ||
+      Object.keys(st.customLinks || {}).length > 0
+    );
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("ece_nexus_state_v1");
       if (!raw) return structuredClone(defaultState);
-      const parsed = JSON.parse(raw);
-      return {
-        ...structuredClone(defaultState),
-        ...parsed,
-        theme: parsed.theme === "dark" ? "dark" : "light",
-        lastUnitId: typeof parsed.lastUnitId === "string" ? parsed.lastUnitId : null,
-        completedUnits: parsed.completedUnits || {},
-        conceptChecks: parsed.conceptChecks || {},
-        pinnedUnits: parsed.pinnedUnits || {},
-        notes: parsed.notes || {},
-        customUnits: Array.isArray(parsed.customUnits) ? parsed.customUnits : [],
-        customLinks: parsed.customLinks || {}
-      };
+      return normalizeState(JSON.parse(raw));
     } catch {
       return structuredClone(defaultState);
+    }
+  }
+
+  function openIdb() {
+    return new Promise((resolve) => {
+      if (!("indexedDB" in window)) return resolve(null);
+      try {
+        const req = indexedDB.open("eceNexusDB", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbSetState(snapshot) {
+    const db = await openIdb();
+    if (!db) return;
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(snapshot, "state");
+    } catch {
+      // Ignore IDB failure
+    }
+  }
+
+  async function idbGetState() {
+    const db = await openIdb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction("kv", "readonly");
+        const req = tx.objectStore("kv").get("state");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function updateDeviceSaveBadge(timestamped) {
+    if (!els.deviceSaveText) return;
+    if (timestamped) {
+      const hm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      els.deviceSaveText.textContent = `Saved on device · ${hm}`;
+    } else {
+      els.deviceSaveText.textContent = "Auto-saved on device";
     }
   }
 
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      idbSetState(structuredClone(state));
+      updateDeviceSaveBadge(true);
     } catch (err) {
       showToast("Storage save warning: " + err.message);
     }
+  }
+
+  function bytesToB64Url(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function b64UrlToBytes(str) {
+    let norm = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (norm.length % 4) norm += "=";
+    const bin = atob(norm);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function encodeSyncCode() {
+    const rawBytes = new TextEncoder().encode(JSON.stringify(state));
+    if (typeof CompressionStream === "function") {
+      try {
+        const cs = new CompressionStream("deflate-raw");
+        const writer = cs.writable.getWriter();
+        writer.write(rawBytes);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        return `ECENXZ:${bytesToB64Url(compressed)}`;
+      } catch {
+        // Fallback to plain base64url
+      }
+    }
+    return `ECENX1:${bytesToB64Url(rawBytes)}`;
+  }
+
+  async function decodeSyncCode(input) {
+    let code = String(input || "").trim();
+    if (!code) throw new Error("Empty sync code");
+    if (code.includes("sync=")) {
+      const match = code.match(/[?&#]sync=([^&#\s]+)/);
+      if (match) code = decodeURIComponent(match[1]);
+    }
+    if (code.startsWith("ECENXZ:")) {
+      if (typeof DecompressionStream !== "function") {
+        throw new Error("Compressed sync code requires a modern browser.");
+      }
+      const bytes = b64UrlToBytes(code.slice(7));
+      const ds = new DecompressionStream("deflate-raw");
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const rawText = await new Response(ds.readable).text();
+      return normalizeState(JSON.parse(rawText));
+    }
+    if (code.startsWith("ECENX1:")) {
+      const bytes = b64UrlToBytes(code.slice(7));
+      const rawText = new TextDecoder().decode(bytes);
+      return normalizeState(JSON.parse(rawText));
+    }
+    throw new Error("Unrecognized recovery code format.");
+  }
+
+  async function buildSyncUrl() {
+    const code = await encodeSyncCode();
+    const base = `${location.origin}${location.pathname}`;
+    return `${base}?sync=${encodeURIComponent(code)}`;
+  }
+
+  function applyImportedState(nextState, message) {
+    state = normalizeState(nextState);
+    saveState();
+    applyTheme();
+    renderView();
+    if (message) showToast(message);
   }
 
   function getMergedRepos() {
@@ -456,7 +637,9 @@
       }
     }
 
+    const pct = totalUnits ? Math.round((doneUnits / totalUnits) * 100) : 0;
     els.navTotalUnits.textContent = totalUnits;
+    if (els.navProgressMeta) els.navProgressMeta.textContent = `${pct}%`;
     els.statUnits.textContent = `${doneUnits} of ${totalUnits} units mastered`;
     els.statResources.textContent = `${totalResources} curated references`;
 
@@ -473,6 +656,8 @@
     els.navOverviewBtn.classList.toggle("active", !isSearchActive && viewMode === "hub" && !filterPinnedOnly);
     els.navAllUnitsBtn.classList.toggle("active", !isSearchActive && viewMode === "index" && !filterPinnedOnly);
     els.navPinnedBtn.classList.toggle("active", filterPinnedOnly);
+    if (els.navProgressBtn) els.navProgressBtn.classList.toggle("active", !isSearchActive && viewMode === "progress" && !filterPinnedOnly);
+    if (els.navLabsBtn) els.navLabsBtn.classList.toggle("active", !isSearchActive && viewMode === "labs" && !filterPinnedOnly);
 
     if (els.tabFieldsBtn) {
       els.tabFieldsBtn.classList.toggle("active", !isSearchActive && (viewMode === "hub" || viewMode === "repo" || viewMode === "reader") && !filterPinnedOnly);
@@ -513,6 +698,10 @@
       parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Search: "${escapeHtml(searchQuery.trim())}"</span>`);
     } else if (filterPinnedOnly) {
       parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Pinned Units</span>`);
+    } else if (viewMode === "progress") {
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">My Progress</span>`);
+    } else if (viewMode === "labs") {
+      parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">Free Labs &amp; Tools</span>`);
     } else if (viewMode === "index") {
       parts.push(`<span aria-hidden="true">/</span><span class="crumb-current">All Units</span>`);
     } else if (viewMode === "repo" && activeRepoId) {
@@ -546,10 +735,26 @@
     els.repoDetailSection.classList.add("hidden");
     els.queryResultsSection.classList.add("hidden");
     els.unitReaderSection.classList.add("hidden");
+    if (els.progressSection) els.progressSection.classList.add("hidden");
+    if (els.labsSection) els.labsSection.classList.add("hidden");
 
     if (hasSearch || filterPinnedOnly || viewMode === "index") {
       els.queryResultsSection.classList.remove("hidden");
       renderQueryResults(repos);
+      updateUrlHash();
+      return;
+    }
+
+    if (viewMode === "progress" && els.progressSection) {
+      els.progressSection.classList.remove("hidden");
+      renderProgressView(repos);
+      updateUrlHash();
+      return;
+    }
+
+    if (viewMode === "labs" && els.labsSection) {
+      els.labsSection.classList.remove("hidden");
+      renderLabsDirectory(repos);
       updateUrlHash();
       return;
     }
@@ -590,6 +795,10 @@
       targetHash = `#field=${encodeURIComponent(activeRepoId)}`;
     } else if (filterPinnedOnly) {
       targetHash = "#pinned";
+    } else if (viewMode === "progress") {
+      targetHash = "#progress";
+    } else if (viewMode === "labs") {
+      targetHash = "#labs";
     } else if (viewMode === "index") {
       targetHash = "#index";
     }
@@ -624,6 +833,12 @@
     } else if (hash === "#pinned") {
       filterPinnedOnly = true;
       viewMode = "index";
+    } else if (hash === "#progress") {
+      filterPinnedOnly = false;
+      viewMode = "progress";
+    } else if (hash === "#labs") {
+      filterPinnedOnly = false;
+      viewMode = "labs";
     } else if (hash === "#index") {
       filterPinnedOnly = false;
       viewMode = "index";
@@ -736,13 +951,198 @@
     const filtered = repo.units.filter((u) => passesFilters(u, repo));
     if (!filtered.length) {
       els.repoUnitsList.innerHTML = `<div class="empty-state">No units match the current filter in this discipline.</div>`;
+    } else {
+      els.repoUnitsList.innerHTML = filtered
+        .map((u, idx) => renderUnitRowHtml(u, repo, idx + 1))
+        .join("");
+      renderInlineMath(els.repoUnitsList);
+    }
+
+    if (els.repoCapstoneSection && els.repoCapstoneCard) {
+      const capHtml = renderCapstoneCardHtml(repo, false);
+      els.repoCapstoneSection.classList.toggle("hidden", !capHtml);
+      els.repoCapstoneCard.innerHTML = capHtml;
+    }
+  }
+
+  function renderCapstoneCardHtml(repo, showFieldHeader) {
+    const capstones = window.ECE_CAPSTONES || {};
+    const tools = window.ECE_FREE_TOOLS || {};
+    const cap = capstones[repo.id];
+    if (!cap) return "";
+    const isDone = !!state.completedCapstones[repo.id];
+
+    const toolPills = (cap.toolIds || [])
+      .map((tid) => {
+        const t = tools[tid];
+        if (!t) return "";
+        return `<a class="lab-tool-pill" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.name)}</a>`;
+      })
+      .join("");
+
+    return `
+      <article class="capstone-card">
+        <div class="capstone-head">
+          <div>
+            ${showFieldHeader ? `<div class="capstone-field-tag">${getFieldIconSvg(repo.id, 15)}<span>${escapeHtml(repo.name)}</span></div>` : ""}
+            <h3 class="capstone-title">${escapeHtml(cap.title)}</h3>
+          </div>
+          <button class="btn btn-xs btn-success ${isDone ? "completed" : ""}" type="button" data-toggle-capstone="${escapeHtml(repo.id)}">
+            ${isDone ? "Capstone Completed ✓" : "Mark Capstone Done"}
+          </button>
+        </div>
+        <p class="lab-task">${escapeHtml(cap.summary)}</p>
+        <div class="capstone-tools-row">${toolPills}</div>
+        <ol class="capstone-milestones">
+          ${(cap.milestones || []).map((m) => `<li>${escapeHtml(m)}</li>`).join("")}
+        </ol>
+        <div class="capstone-foot">
+          <span><strong>Deliverable:</strong> ${escapeHtml(cap.deliverable)}</span>
+          ${showFieldHeader ? `<button class="btn btn-xs btn-subtle" type="button" data-open-repo="${escapeHtml(repo.id)}">Open Discipline &rarr;</button>` : ""}
+        </div>
+      </article>
+    `;
+  }
+
+  function renderProgressView(repos) {
+    const capstones = window.ECE_CAPSTONES || {};
+    let totalUnits = 0;
+    let doneUnits = 0;
+    let doneLabs = 0;
+    let solvedQuizzes = 0;
+    let totalCapstones = 0;
+    let doneCapstones = 0;
+
+    const unitItems = [];
+    for (const repo of repos) {
+      if (capstones[repo.id]) {
+        totalCapstones++;
+        if (state.completedCapstones[repo.id]) doneCapstones++;
+      }
+      for (const unit of repo.units) {
+        totalUnits++;
+        const uDone = !!state.completedUnits[unit.id];
+        const lDone = !!state.completedLabs[unit.id];
+        const qDone = !!state.solvedQuizzes[unit.id];
+        const hasNote = String(state.notes[unit.id] || "").trim().length > 0;
+        if (uDone) doneUnits++;
+        if (lDone) doneLabs++;
+        if (qDone) solvedQuizzes++;
+        if (uDone || lDone || qDone || hasNote) {
+          unitItems.push({ repo, unit, uDone, lDone, qDone, hasNote });
+        }
+      }
+    }
+
+    const pctUnits = totalUnits ? Math.round((doneUnits / totalUnits) * 100) : 0;
+    const pctLabs = totalUnits ? Math.round((doneLabs / totalUnits) * 100) : 0;
+
+    els.progressSummaryStrip.innerHTML = `
+      <div class="progress-summary-cell">
+        <span class="progress-summary-label">Units Mastered</span>
+        <span class="progress-summary-val">${doneUnits} / ${totalUnits}</span>
+        <span class="progress-summary-sub">${pctUnits}% complete</span>
+      </div>
+      <div class="progress-summary-cell">
+        <span class="progress-summary-label">Software Mini-Labs</span>
+        <span class="progress-summary-val">${doneLabs} / ${totalUnits}</span>
+        <span class="progress-summary-sub">${pctLabs}% applied</span>
+      </div>
+      <div class="progress-summary-cell">
+        <span class="progress-summary-label">Concept Checks</span>
+        <span class="progress-summary-val">${solvedQuizzes} / ${totalUnits}</span>
+        <span class="progress-summary-sub">verified answers</span>
+      </div>
+      <div class="progress-summary-cell">
+        <span class="progress-summary-label">Field Capstones</span>
+        <span class="progress-summary-val">${doneCapstones} / ${totalCapstones}</span>
+        <span class="progress-summary-sub">real-world builds</span>
+      </div>
+    `;
+
+    els.progressDisciplineList.innerHTML = repos
+      .map((repo) => {
+        const uCount = repo.units.length;
+        const uDone = repo.units.filter((u) => state.completedUnits[u.id]).length;
+        const lDone = repo.units.filter((u) => state.completedLabs[u.id]).length;
+        const capDone = !!state.completedCapstones[repo.id];
+        return `
+          <button class="progress-disc-row" type="button" data-open-repo="${escapeHtml(repo.id)}">
+            ${getFieldIconSvg(repo.id, 17)}
+            <div class="progress-disc-main">
+              <div class="progress-disc-name">${escapeHtml(repo.name)}</div>
+              <div class="progress-disc-stats">${uDone}/${uCount} units &middot; ${lDone}/${uCount} labs &middot; Capstone ${capDone ? "done" : "pending"}</div>
+            </div>
+            <span class="nav-meta">${Math.round((uDone / (uCount || 1)) * 100)}%</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    document.querySelectorAll("[data-progress-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.progressTab === progressLogTab);
+    });
+
+    const filtered = unitItems.filter((item) => {
+      if (progressLogTab === "units") return item.uDone;
+      if (progressLogTab === "labs") return item.lDone;
+      if (progressLogTab === "notes") return item.hasNote;
+      return true;
+    });
+
+    if (!filtered.length) {
+      els.progressLogList.innerHTML = `<div class="empty-state">Nothing recorded under this tab yet. Open any unit to master concepts, run a software lab, or save study notes.</div>`;
       return;
     }
 
-    els.repoUnitsList.innerHTML = filtered
-      .map((u, idx) => renderUnitRowHtml(u, repo, idx + 1))
+    els.progressLogList.innerHTML = filtered
+      .map((item) => {
+        const tags = [];
+        if (item.uDone) tags.push(`<span class="level-pill level-foundation">Mastered</span>`);
+        if (item.lDone) tags.push(`<span class="level-pill level-intermediate">Lab Done</span>`);
+        if (item.qDone) tags.push(`<span class="level-pill">Check ✓</span>`);
+        if (item.hasNote) tags.push(`<span class="level-pill">Notes</span>`);
+        return `
+          <div class="unit-row" data-open-unit="${escapeHtml(item.unit.id)}" tabindex="0" role="button">
+            <div class="unit-row-left">
+              <div class="unit-num">${escapeHtml(item.unit.code)}</div>
+              <div class="unit-row-body">
+                <div class="unit-row-meta">
+                  <span class="unit-field-label">${escapeHtml(item.repo.name)}</span>
+                  ${tags.join("")}
+                </div>
+                <h3>${escapeHtml(item.unit.title)}</h3>
+              </div>
+            </div>
+          </div>
+        `;
+      })
       .join("");
-    renderInlineMath(els.repoUnitsList);
+  }
+
+  function renderLabsDirectory(repos) {
+    const tools = window.ECE_FREE_TOOLS || {};
+    els.capstonesDirectoryGrid.innerHTML = repos
+      .map((repo) => renderCapstoneCardHtml(repo, true))
+      .join("");
+
+    els.freeToolsGrid.innerHTML = Object.entries(tools)
+      .map(
+        ([, tool]) => `
+        <article class="tool-card">
+          <div class="tool-card-top">
+            <h3>${escapeHtml(tool.name)}</h3>
+            <span class="tool-cost">${escapeHtml(tool.cost)}</span>
+          </div>
+          <div class="tool-platforms">${escapeHtml(tool.platforms)}</div>
+          <p class="muted-text">${escapeHtml(tool.summary)}</p>
+          <div>
+            <a class="btn btn-xs btn-subtle" href="${escapeHtml(tool.url)}" target="_blank" rel="noopener noreferrer">Official Website &rarr;</a>
+          </div>
+        </article>
+      `
+      )
+      .join("");
   }
 
   function renderQueryResults(repos) {
@@ -867,6 +1267,8 @@
 
     renderUnitEquations(unit);
     renderUnitConcepts(unit);
+    renderUnitLab(unit);
+    renderUnitQuiz(unit);
     renderUnitVideos(unit);
     renderUnitWebResources(unit, repo);
     renderReaderFieldOutline(ctx);
@@ -988,6 +1390,94 @@
       })
       .join("");
     renderInlineMath(els.unitConceptsList);
+  }
+
+  function renderUnitLab(unit) {
+    if (!els.unitLabBlock || !els.unitLabCard) return;
+    const practice = (window.ECE_UNIT_PRACTICE || {})[unit.id];
+    const lab = practice && practice.lab;
+    if (!lab) {
+      els.unitLabBlock.classList.add("hidden");
+      return;
+    }
+
+    const tool = (window.ECE_FREE_TOOLS || {})[lab.toolId] || { name: lab.toolId, url: "#" };
+    const isDone = !!state.completedLabs[unit.id];
+
+    els.unitLabBlock.classList.remove("hidden");
+    els.unitLabCompleteBtn.textContent = isDone ? "Lab Completed ✓" : "Mark Lab Done";
+    els.unitLabCompleteBtn.classList.toggle("completed", isDone);
+
+    els.unitLabCard.innerHTML = `
+      <div class="lab-head">
+        <h3 class="lab-title">${escapeHtml(lab.title)}</h3>
+        <a class="lab-tool-pill" href="${escapeHtml(tool.url)}" target="_blank" rel="noopener noreferrer">
+          ${escapeHtml(tool.name)} &nearr;
+        </a>
+      </div>
+      <p class="lab-task">${escapeHtml(lab.task)}</p>
+      <div class="lab-verify">
+        <strong>Verify:</strong> ${escapeHtml(lab.verify)}
+      </div>
+    `;
+    renderInlineMath(els.unitLabCard);
+  }
+
+  function renderUnitQuiz(unit) {
+    if (!els.unitQuizBlock || !els.unitQuizCard) return;
+    const practice = (window.ECE_UNIT_PRACTICE || {})[unit.id];
+    const quiz = practice && practice.quiz;
+    if (!quiz) {
+      els.unitQuizBlock.classList.add("hidden");
+      return;
+    }
+
+    els.unitQuizBlock.classList.remove("hidden");
+    const isSolved = !!state.solvedQuizzes[unit.id];
+    const draft = quizDraftChoice[unit.id] || { selected: isSolved ? quiz.answer : null, checked: isSolved };
+    els.unitQuizStatusLabel.textContent = isSolved ? "Solved ✓" : "Not answered";
+
+    const letters = ["A", "B", "C", "D"];
+    const optionsHtml = quiz.options
+      .map((opt, idx) => {
+        const isSel = draft.selected === idx;
+        let stateClass = isSel ? "selected" : "";
+        if (draft.checked) {
+          if (idx === quiz.answer) stateClass = "correct";
+          else if (isSel) stateClass = "incorrect";
+        }
+        return `
+          <button class="quiz-option ${stateClass}" type="button" data-quiz-opt="${idx}">
+            <span class="quiz-opt-letter">${letters[idx]}.</span>
+            <span>${escapeHtml(opt)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    let feedbackHtml = "";
+    if (draft.checked) {
+      const right = draft.selected === quiz.answer;
+      feedbackHtml = `
+        <div class="quiz-feedback ${right ? "is-correct" : ""}">
+          <strong>${right ? "Correct." : "Not quite — review the derivation:"}</strong>
+          ${escapeHtml(quiz.explanation)}
+        </div>
+      `;
+    }
+
+    els.unitQuizCard.innerHTML = `
+      <p class="quiz-question">${escapeHtml(quiz.question)}</p>
+      <div class="quiz-options">${optionsHtml}</div>
+      <div class="quiz-actions">
+        <button class="btn btn-primary btn-sm" type="button" id="checkQuizAnswerBtn" ${draft.selected === null ? "disabled" : ""}>
+          Check Answer
+        </button>
+        ${draft.checked ? `<button class="btn btn-subtle btn-sm" type="button" id="resetQuizBtn">Try Again</button>` : ""}
+      </div>
+      ${feedbackHtml}
+    `;
+    renderInlineMath(els.unitQuizCard);
   }
 
   function renderUnitVideos(unit) {
@@ -1145,6 +1635,36 @@
     els.navAllUnitsBtn.addEventListener("click", goIndex);
     els.navPinnedBtn.addEventListener("click", togglePinned);
 
+    function goProgress() {
+      viewMode = "progress";
+      activeRepoId = null;
+      filterPinnedOnly = false;
+      searchQuery = "";
+      els.globalSearchInput.value = "";
+      closeMobileSidebar();
+      renderView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function goLabs() {
+      viewMode = "labs";
+      activeRepoId = null;
+      filterPinnedOnly = false;
+      searchQuery = "";
+      els.globalSearchInput.value = "";
+      closeMobileSidebar();
+      renderView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    if (els.navProgressBtn) els.navProgressBtn.addEventListener("click", goProgress);
+    if (els.navLabsBtn) els.navLabsBtn.addEventListener("click", goLabs);
+    if (els.openSyncFromProgressBtn) {
+      els.openSyncFromProgressBtn.addEventListener("click", () => {
+        els.dataModalBackdrop.classList.remove("hidden");
+      });
+    }
+
     els.sidebarReposList.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-nav-repo]");
       if (!btn) return;
@@ -1215,6 +1735,30 @@
       if (levelBtn) {
         filterLevel = levelBtn.dataset.level;
         renderView();
+        return;
+      }
+      const pTab = e.target.closest("[data-progress-tab]");
+      if (pTab) {
+        progressLogTab = pTab.dataset.progressTab;
+        renderView();
+        return;
+      }
+      const capBtn = e.target.closest("[data-toggle-capstone]");
+      if (capBtn) {
+        const rid = capBtn.dataset.toggleCapstone;
+        state.completedCapstones[rid] = !state.completedCapstones[rid];
+        saveState();
+        renderView();
+        return;
+      }
+      const openRepoBtn = e.target.closest("[data-open-repo]");
+      if (openRepoBtn) {
+        activeRepoId = openRepoBtn.dataset.openRepo;
+        viewMode = "repo";
+        filterPinnedOnly = false;
+        searchQuery = "";
+        renderView();
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
       const openBtn = e.target.closest("[data-open-unit]");
@@ -1319,6 +1863,48 @@
       saveState();
       renderView();
     });
+
+    if (els.unitLabCompleteBtn) {
+      els.unitLabCompleteBtn.addEventListener("click", () => {
+        if (!activeUnitId) return;
+        state.completedLabs[activeUnitId] = !state.completedLabs[activeUnitId];
+        saveState();
+        renderView();
+      });
+    }
+
+    if (els.unitQuizCard) {
+      els.unitQuizCard.addEventListener("click", (e) => {
+        if (!activeUnitId) return;
+        const optBtn = e.target.closest("[data-quiz-opt]");
+        if (optBtn) {
+          const prev = quizDraftChoice[activeUnitId] || { selected: null, checked: false };
+          if (prev.checked) return;
+          quizDraftChoice[activeUnitId] = { selected: Number(optBtn.dataset.quizOpt), checked: false };
+          const ctx = findUnitContext(activeUnitId);
+          if (ctx) renderUnitQuiz(ctx.unit);
+          return;
+        }
+        if (e.target.id === "checkQuizAnswerBtn") {
+          const draft = quizDraftChoice[activeUnitId];
+          const practice = (window.ECE_UNIT_PRACTICE || {})[activeUnitId];
+          if (!draft || draft.selected === null || !practice || !practice.quiz) return;
+          draft.checked = true;
+          if (draft.selected === practice.quiz.answer) {
+            state.solvedQuizzes[activeUnitId] = true;
+            saveState();
+          }
+          renderView();
+          return;
+        }
+        if (e.target.id === "resetQuizBtn") {
+          quizDraftChoice[activeUnitId] = { selected: null, checked: false };
+          delete state.solvedQuizzes[activeUnitId];
+          saveState();
+          renderView();
+        }
+      });
+    }
 
     els.unitConceptsList.addEventListener("change", (e) => {
       const cb = e.target.closest("input[data-concept-idx]");
@@ -1469,7 +2055,7 @@
       showToast("Resource added.");
     });
 
-    // Backup / JSON Modal
+    // Backup / Cross-Device Sync Modal
     els.openDataModalBtn.addEventListener("click", () => {
       closeMobileSidebar();
       els.dataModalBackdrop.classList.remove("hidden");
@@ -1478,6 +2064,64 @@
     els.dataModalBackdrop.addEventListener("click", (e) => {
       if (e.target === els.dataModalBackdrop) els.dataModalBackdrop.classList.add("hidden");
     });
+
+    if (els.copySyncLinkBtn) {
+      els.copySyncLinkBtn.addEventListener("click", async () => {
+        try {
+          const url = await buildSyncUrl();
+          await navigator.clipboard.writeText(url);
+          showToast("1-Tap Sync Link copied! Open it on another device.");
+        } catch {
+          showToast("Unable to copy automatically; try Copy Recovery Code.");
+        }
+      });
+    }
+
+    if (els.shareSyncLinkBtn) {
+      if (typeof navigator.share !== "function") {
+        els.shareSyncLinkBtn.classList.add("hidden");
+      } else {
+        els.shareSyncLinkBtn.addEventListener("click", async () => {
+          try {
+            const url = await buildSyncUrl();
+            await navigator.share({
+              title: "ECE Nexus Progress Sync",
+              text: "Open this link on your device to restore your ECE Nexus study progress:",
+              url
+            });
+          } catch {
+            // User canceled share sheet
+          }
+        });
+      }
+    }
+
+    if (els.copyRecoveryCodeBtn) {
+      els.copyRecoveryCodeBtn.addEventListener("click", async () => {
+        try {
+          const code = await encodeSyncCode();
+          await navigator.clipboard.writeText(code);
+          showToast("Recovery Code copied to clipboard.");
+        } catch {
+          showToast("Unable to copy recovery code.");
+        }
+      });
+    }
+
+    if (els.restoreCodeBtn) {
+      els.restoreCodeBtn.addEventListener("click", async () => {
+        const raw = els.restoreCodeInput ? els.restoreCodeInput.value.trim() : "";
+        if (!raw) return showToast("Paste a Sync Link or Recovery Code first.");
+        try {
+          const decoded = await decodeSyncCode(raw);
+          if (els.restoreCodeInput) els.restoreCodeInput.value = "";
+          els.dataModalBackdrop.classList.add("hidden");
+          applyImportedState(decoded, "Progress synced to this device.");
+        } catch {
+          showToast("Invalid Sync Link or Recovery Code.");
+        }
+      });
+    }
 
     els.exportJsonBtn.addEventListener("click", () => {
       const payload = {
@@ -1503,12 +2147,8 @@
         try {
           const parsed = JSON.parse(reader.result);
           const importedState = parsed.state || parsed;
-          state = { ...structuredClone(defaultState), ...importedState };
-          saveState();
-          applyTheme();
-          renderView();
           els.dataModalBackdrop.classList.add("hidden");
-          showToast("Backup restored.");
+          applyImportedState(importedState, "Backup restored.");
         } catch (err) {
           showToast("Invalid JSON file: " + err.message);
         }
@@ -1542,12 +2182,45 @@
     });
   }
 
-  applyTheme();
-  applyHashRoute();
-  bindEvents();
-  window.addEventListener("hashchange", () => {
+  async function init() {
+    applyTheme();
     applyHashRoute();
+    bindEvents();
+    window.addEventListener("hashchange", () => {
+      applyHashRoute();
+      renderView();
+    });
     renderView();
-  });
-  renderView();
+
+    // Recover from IndexedDB mirror if localStorage was cleared
+    if (!hasAnyProgress(state)) {
+      const idbBackup = await idbGetState();
+      if (idbBackup && hasAnyProgress(idbBackup)) {
+        state = normalizeState(idbBackup);
+        saveState();
+        applyTheme();
+        renderView();
+      }
+    }
+
+    // Apply ?sync=... or #sync=... cross-device transfer link automatically
+    const params = new URLSearchParams(window.location.search);
+    const rawSync = params.get("sync") || (window.location.hash.startsWith("#sync=") ? window.location.hash.slice(6) : "");
+    if (rawSync) {
+      try {
+        const incoming = await decodeSyncCode(decodeURIComponent(rawSync));
+        applyImportedState(incoming, "Synced study progress loaded onto this device.");
+      } catch {
+        showToast("Invalid or corrupted Sync Link.");
+      } finally {
+        try {
+          history.replaceState(null, "", window.location.pathname);
+        } catch {
+          // file:// fallback
+        }
+      }
+    }
+  }
+
+  init();
 })();

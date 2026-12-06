@@ -19,8 +19,8 @@ Zero-install, completely self-contained static HTML/CSS/JS + offline KaTeX repos
 Runs both via `file://` (`launch.bat` / double-click `index.html`) and over HTTPS/localhost (GitHub Pages PWA). Visitors switch between quick lookup (`Ctrl+K` / `/` search), resuming their current unit, browsing a field syllabus from Foundation to Advanced, and reading formulas alongside sticky study notes.
 
 ## Capabilities and Constraints
-- Must remain zero-build, zero-dependency vanilla HTML/CSS/JS with offline bundled KaTeX (`vendor/katex/`) and data split across `data/repos_part1.js`, `data/repos_part2.js`, and `data/repos_part3.js`.
-- Must preserve `localStorage` backwards compatibility (`ece_nexus_state_v2` and `v1` fallback: `completedUnits`, `conceptChecks`, `pinnedUnits`, `notes`, `customUnits`, `customLinks`, `theme`) and JSON export/import schema.
+- Must remain zero-build, zero-dependency vanilla HTML/CSS/JS with offline bundled KaTeX (`vendor/katex/`), curriculum data in `data/repos_part1..3.js`, and hands-on labs/quizzes/capstones in `data/practice_part1..3.js`.
+- Must preserve `localStorage` backwards compatibility (`ece_nexus_state_v2` and `v1` fallback: `completedUnits`, `completedLabs`, `solvedQuizzes`, `completedCapstones`, `conceptChecks`, `pinnedUnits`, `notes`, `customUnits`, `customLinks`, `theme`), mirrored to IndexedDB (`eceNexusDB`) with 1-Tap Sync Links (`?sync=...`), Recovery Codes (`ECENXZ:`/`ECENX1:`), and JSON export/import.
 - Must work cleanly on desktop (`1440px`), tablet, and mobile (`375px–390px`) with keyboard shortcuts (`Ctrl+K`, `/`, `Escape`).
 
 ## Brand Commitments

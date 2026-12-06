@@ -51,20 +51,34 @@
             <span class="nav-label">Pinned</span>
             <span class="nav-meta hidden" id="pinnedCountBadge">0</span>
           </button>
+          <button class="nav-item" id="navProgressBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="nav-label">My Progress</span>
+            <span class="nav-meta" id="navProgressMeta">0%</span>
+          </button>
+          <button class="nav-item" id="navLabsBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <span class="nav-label">Free Labs &amp; Tools</span>
+            <span class="nav-meta">12</span>
+          </button>
         </nav>
 
         <nav id="sidebarReposList" class="sidebar-domains" aria-label="Fields of Study"></nav>
       </div>
 
       <div class="sidebar-footer">
+        <div class="save-status-pill" id="deviceSaveStatus">
+          <span class="save-dot" aria-hidden="true"></span>
+          <span id="deviceSaveText">Auto-saved on device</span>
+        </div>
         <button class="btn btn-subtle btn-sm btn-full" id="openAddUnitBtn" type="button">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>Add Study Unit</span>
         </button>
         <div class="sidebar-footer-row">
-          <button class="btn btn-subtle btn-sm" id="openDataModalBtn" type="button" title="Backup &amp; JSON Snapshot">
+          <button class="btn btn-subtle btn-sm" id="openDataModalBtn" type="button" title="Device Persistence &amp; Cross-Device Sync">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Backup</span>
+            <span>Sync &amp; Save</span>
           </button>
           <button class="btn btn-subtle btn-sm" id="themeToggleBtn" type="button" title="Switch Light / Dark Appearance">
             <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -150,6 +164,73 @@
           </div>
 
           <div id="repoUnitsList" class="syllabus-list"></div>
+
+          <section class="content-block capstone-block" id="repoCapstoneSection" style="margin-top: 2rem;">
+            <div class="block-head">
+              <h2>Discipline Capstone Project</h2>
+              <span class="muted-text">Ties together all 10 units in free software</span>
+            </div>
+            <div id="repoCapstoneCard"></div>
+          </section>
+        </section>
+
+        <!-- My Progress Saver View -->
+        <section id="progressSection" class="hidden">
+          <div class="section-bar">
+            <div>
+              <h1 class="page-title">My Study Progress</h1>
+              <p class="muted-text">Everything you have mastered, simulated, answered, and noted on this device.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="openSyncFromProgressBtn" type="button">Sync &amp; Save</button>
+          </div>
+
+          <div class="progress-summary-strip" id="progressSummaryStrip"></div>
+
+          <div class="progress-grid">
+            <section class="content-block">
+              <div class="block-head">
+                <h2>Progress by Discipline</h2>
+              </div>
+              <div class="syllabus-list" id="progressDisciplineList"></div>
+            </section>
+
+            <section class="content-block">
+              <div class="block-head">
+                <h2>Completed Work &amp; Notes</h2>
+                <div class="segmented-control" role="group" aria-label="Filter completed items">
+                  <button class="seg-btn active" type="button" data-progress-tab="all">All</button>
+                  <button class="seg-btn" type="button" data-progress-tab="units">Units</button>
+                  <button class="seg-btn" type="button" data-progress-tab="labs">Labs</button>
+                  <button class="seg-btn" type="button" data-progress-tab="notes">Notes</button>
+                </div>
+              </div>
+              <div class="syllabus-list" id="progressLogList"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Free Software & Capstone Projects Directory -->
+        <section id="labsSection" class="hidden">
+          <div class="section-bar">
+            <div>
+              <h1 class="page-title">Free Software &amp; Capstone Projects</h1>
+              <p class="muted-text">Apply theory in real engineering workflows using zero-cost simulation and CAD tools.</p>
+            </div>
+          </div>
+
+          <section class="content-block">
+            <div class="block-head">
+              <h2>12 Discipline Capstone Projects</h2>
+            </div>
+            <div class="capstones-grid" id="capstonesDirectoryGrid"></div>
+          </section>
+
+          <section class="content-block" style="margin-top: 2.25rem;">
+            <div class="block-head">
+              <h2>Free-to-Use ECE Software Toolkit</h2>
+            </div>
+            <div class="tools-grid" id="freeToolsGrid"></div>
+          </section>
         </section>
 
         <!-- Search / Curriculum Index / Pinned Results View -->
@@ -228,6 +309,24 @@
                   <span class="muted-text tabular-meta" id="conceptProgressLabel">0 of 0 reviewed</span>
                 </div>
                 <div class="checklist-surface" id="unitConceptsList"></div>
+              </section>
+
+              <!-- Applied Free Software Mini-Lab -->
+              <section class="content-block hidden" id="unitLabBlock">
+                <div class="block-head">
+                  <h2>Apply in Free Software</h2>
+                  <button class="btn btn-xs btn-success" id="unitLabCompleteBtn" type="button">Mark Lab Done</button>
+                </div>
+                <div class="lab-card" id="unitLabCard"></div>
+              </section>
+
+              <!-- Interactive Concept Check Question -->
+              <section class="content-block hidden" id="unitQuizBlock">
+                <div class="block-head">
+                  <h2>Concept Check</h2>
+                  <span class="muted-text tabular-meta" id="unitQuizStatusLabel">Not answered</span>
+                </div>
+                <div class="quiz-card" id="unitQuizCard"></div>
               </section>
 
               <!-- Video Lectures -->
@@ -402,27 +501,45 @@
     </div>
   </div>
 
-  <!-- Backup & JSON Modal -->
+  <!-- Backup & Cross-Device Sync Modal -->
   <div class="modal-backdrop hidden" id="dataModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="dataModalTitle">
     <div class="modal modal-md">
       <div class="modal-header">
-        <h2 id="dataModalTitle">Backup &amp; Portable Snapshot</h2>
+        <h2 id="dataModalTitle">Progress Saver &amp; Cross-Device Sync</h2>
         <button class="icon-btn" id="closeDataModalBtn" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body form-stack">
         <p class="muted-text">
-          Progress, concept checks, pinned units, notes, and custom entries are saved locally in your browser. Export a JSON snapshot anytime to back up or transfer between devices.
+          Every mastered unit, completed software lab, concept check, note, and custom unit saves automatically to on-device storage (localStorage + IndexedDB). Use a 1-Tap Sync Link or Recovery Code below to carry progress between devices without an account.
         </p>
+
+        <div class="aside-card sync-card">
+          <h3>Move Progress Between Devices (1-Tap Sync)</h3>
+          <p class="muted-text">Copy a personal Sync Link to open on another device, or copy/paste a Recovery Code.</p>
+          <div class="sync-actions-row">
+            <button class="btn btn-primary btn-sm" id="copySyncLinkBtn" type="button">Copy 1-Tap Sync Link</button>
+            <button class="btn btn-subtle btn-sm" id="shareSyncLinkBtn" type="button">Share Link</button>
+            <button class="btn btn-subtle btn-sm" id="copyRecoveryCodeBtn" type="button">Copy Recovery Code</button>
+          </div>
+          <div class="form-row" style="margin-top: 0.35rem;">
+            <label for="restoreCodeInput">Restore from Sync Link or Recovery Code</label>
+            <div class="sync-restore-row">
+              <input type="text" id="restoreCodeInput" placeholder="Paste https://...?sync=... or ECENX1:..." autocomplete="off" />
+              <button class="btn btn-primary btn-sm" id="restoreCodeBtn" type="button">Restore</button>
+            </div>
+          </div>
+        </div>
+
         <div class="backup-grid">
           <div class="aside-card">
-            <h3>Export Snapshot</h3>
+            <h3>Export JSON File</h3>
             <p class="muted-text">Download your full ECE handbook and personal study state as a single JSON file.</p>
-            <button class="btn btn-primary" id="exportJsonBtn" type="button">Download JSON</button>
+            <button class="btn btn-subtle btn-sm" id="exportJsonBtn" type="button">Download JSON</button>
           </div>
           <div class="aside-card">
-            <h3>Import Snapshot</h3>
-            <p class="muted-text">Restore notes, progress, and custom units from a saved backup file.</p>
-            <label class="btn btn-subtle" style="cursor: pointer;">
+            <h3>Import JSON File</h3>
+            <p class="muted-text">Restore notes, labs, progress, and custom units from a saved backup file.</p>
+            <label class="btn btn-subtle btn-sm" style="cursor: pointer;">
               <span>Choose JSON File</span>
               <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
             </label>
@@ -430,8 +547,8 @@
         </div>
         <div class="aside-card danger-card">
           <h3>Reset Local Data</h3>
-          <p class="muted-text">Clear saved progress, notes, and custom units while keeping the built-in curriculum.</p>
-          <button class="btn btn-danger" id="resetStateBtn" type="button">Reset Everything</button>
+          <p class="muted-text">Clear saved progress, lab checks, notes, and custom units while keeping the built-in curriculum.</p>
+          <button class="btn btn-danger btn-sm" id="resetStateBtn" type="button">Reset Everything</button>
         </div>
       </div>
     </div>
@@ -469,6 +586,9 @@
   <script src="data/repos_part1.js"></script>
   <script src="data/repos_part2.js"></script>
   <script src="data/repos_part3.js"></script>
+  <script src="data/practice_part1.js"></script>
+  <script src="data/practice_part2.js"></script>
+  <script src="data/practice_part3.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
